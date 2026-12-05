@@ -3,23 +3,26 @@
 Free planning tools for Carleton University students, live at
 **https://aidanmiklos.github.io/carleton-tools/**
 
-- **Degree Planner** (`planner/`): lay out your courses year by year, see the prerequisite
-  graph, track credits by category and your CGPA.
+- **Home** (`index.html`): a two-question setup on the first visit, then a dashboard of your
+  degree progress and next term's timetable.
+- **Degree Planner** (`planner/`): your courses term by term, your degree's requirements from
+  the undergraduate calendar (checked against the plan), a prerequisite map, credits and CGPA.
 - **Timetable Scheduler** (`scheduler/`): choose courses for a term and get ranked,
   conflict-free timetables that respect your days and hours.
 
-Everything runs in the browser and is saved to `localStorage`; there is no server or account.
-The planner can hand a semester's courses to the scheduler ("Schedule this term").
+Both tools share one plan (`shared/js/plan.js`), saved to `localStorage`; there is no server
+or account. The scheduler lists the courses you planned for a term, and "Save to My Plan"
+stores the chosen sections back in the plan, where the planner and home page show them.
 
 ## Layout
 
 ```
-index.html          landing page
-planner/            degree planner (vis-network graph + semester view)
+index.html, home.*  home page / dashboard
+planner/            degree planner (semesters, requirements, vis-network prerequisite map)
 scheduler/          timetable scheduler (solver.js is pure and runs in Node too)
-shared/             nav, theme, storage, course-data access, autocomplete
-data/               timetable data produced by the scraper (committed)
-scraper/            Python scraper for Carleton Central's public timetable
+shared/             the shared plan, degree matching, theme, nav, data access, autocomplete
+data/               timetables and degree requirements produced by the scrapers (committed)
+scraper/            Python scrapers for Carleton Central and the undergraduate calendar
 ```
 
 ## Running locally
@@ -39,6 +42,19 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Subjects already on disk are skipped unless you pass `--force`. Requests are spaced 0.5 s
 apart. Commit the changed `data/` files to publish them.
+
+Degree requirements come from calendar.carleton.ca:
+
+```
+.venv/bin/python programs.py                # every program page (cached in scraper/.cache/)
+.venv/bin/python programs.py --offline      # re-parse the cached pages, no network
+.venv/bin/python programs.py -p computerscience
+```
+
+This writes `data/programs/index.json` and one file per degree. Requirement lines that name
+courses are matched exactly; text lines ("1.0 credit in COMP at the 4000 level", "free
+electives", "breadth electives") are filled from leftover courses, so the result is a guide,
+not an official audit.
 
 ## Licence
 

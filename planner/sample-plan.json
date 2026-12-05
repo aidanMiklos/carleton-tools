@@ -1,5 +1,6 @@
 {
   "_note": "Fictional sample student for demo purposes.",
+  "degreeId": "computerscience--b-c-s-honours-computer-science-20-0-credits",
   "courses": [
     {
       "code": "COMP1405",

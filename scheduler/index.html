@@ -17,6 +17,7 @@
                 <div class="window-body stack-body">
                     <label class="label">Term<select id="termSelect"></select></label>
                     <p id="dataAge" class="help"></p>
+                    <div id="planBox" class="plan-box"></div>
                     <label class="label search">Find a course<input id="courseSearch" type="search" placeholder="e.g. COMP 2402 or &quot;networks&quot;"></label>
                     <fieldset class="options">
                         <legend>Options</legend>
@@ -49,8 +50,6 @@
             </section>
 
             <div class="toolbar side-toolbar">
-                <button id="plannerImportButton" class="btn">🎓 From Planner</button>
-                <button id="copyCrnsButton" class="btn" disabled>📋 Copy CRNs</button>
                 <button id="exportButton" class="btn">💾 Export</button>
                 <button id="importButton" class="btn">📂 Import</button>
                 <input type="file" id="importInput" accept=".json,application/json" hidden>
@@ -61,6 +60,11 @@
             <section class="window">
                 <h2 class="titlebar">Step 3: Choose a timetable</h2>
                 <div class="window-body">
+                    <div class="toolbar result-actions">
+                        <button id="saveToPlanButton" class="btn btn-primary" disabled>✔ Save to My Plan</button>
+                        <button id="copyCrnsButton" class="btn" disabled>📋 Copy CRNs</button>
+                        <span id="resultStatus" class="small muted"></span>
+                    </div>
                     <ol id="resultsList" class="results"></ol>
                 </div>
             </section>
@@ -92,18 +96,5 @@
         </main>
     </div>
 
-    <div id="plannerModal" class="modal" hidden>
-        <div class="window">
-            <h2 class="titlebar">Import from your degree plan</h2>
-            <div class="window-body">
-                <p class="help">Unfinished courses from the planner. Courses in this term are ticked if your plan's start year is set.</p>
-                <div id="plannerCourses" class="planner-courses inset"></div>
-                <div class="modal-actions">
-                    <button id="plannerImportConfirm" class="btn btn-primary">Add selected</button>
-                    <button class="btn" data-close>Cancel</button>
-                </div>
-            </div>
-        </div>
-    </div>
 </body>
 </html>

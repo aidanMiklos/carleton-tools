@@ -1,5 +1,5 @@
 // Prerequisite rules shared by adding, editing and drag-and-drop.
-import { SEMESTER_ORDER } from './constants.js';
+import { SEMESTER_ORDER } from '../../shared/js/constants.js';
 
 export const semesterIndex = (year, semester) => parseInt(year, 10) * 10 + (SEMESTER_ORDER[semester] ?? 0);
 

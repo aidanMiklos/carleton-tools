@@ -85,3 +85,18 @@
     .app { flex-direction: column; }
     .sidebar { flex: none; width: 100%; }
 }
+
+/* From your plan */
+.plan-box { background: #fffbe6; border: 1px solid #e0c96a; padding: 6px 8px; }
+.plan-box:empty { display: none; }
+.plan-box .help { margin: 0; }
+.plan-box-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+.small-btn { min-height: 19px; padding: 1px 8px; font-size: 11px; }
+.ok { color: var(--ok); font-weight: bold; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.plan-chip { padding: 2px 7px; font: bold 11px var(--font); cursor: pointer; color: var(--red-dark); background: #fff; border: 1px dashed var(--red); border-radius: 2px; }
+.plan-chip:hover { background: var(--red-soft); }
+.plan-chip.added { cursor: default; color: #fff; background: linear-gradient(#f0484e, var(--red) 50%, var(--red-dark)); border: 1px solid var(--red-deep); }
+.plan-note { margin: -4px 0 8px; font-size: 11px; }
+
+.result-actions { margin-bottom: 8px; align-items: center; }

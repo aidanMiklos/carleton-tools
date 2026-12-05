@@ -1,12 +1,8 @@
-// Reading/writing the course forms, and importing plan files.
+// The course dialog's form, and importing plan files.
 import { byId } from '../../shared/js/dom.js';
 import { compactCode } from '../../shared/js/data.js';
-import { CATEGORIES, DEFAULT_REQUIREMENTS, GRADES, SEMESTERS, YEARS } from './constants.js';
-
-const FIELDS = ['courseCode', 'courseName', 'prerequisites', 'credits', 'category', 'grade', 'year', 'semester', 'majorCGPA', 'completed'];
-
-// The add form uses plain ids (courseCode); the modal prefixes them (modalCourseCode).
-const field = (prefix, name) => byId(prefix ? prefix + name[0].toUpperCase() + name.slice(1) : name);
+import { CATEGORIES, DEFAULT_REQUIREMENTS, GRADES, SEMESTERS, YEARS } from '../../shared/js/constants.js';
+import { termOf, termName } from '../../shared/js/plan.js';
 
 export const parsePrereqs = text => [...new Set(text.split(',').map(compactCode).filter(Boolean))];
 
@@ -19,16 +15,25 @@ function fillSelect(select, options, placeholder) {
 }
 
 export function populateSelects() {
-    for (const prefix of ['', 'modal']) {
-        fillSelect(field(prefix, 'category'), Object.entries(CATEGORIES).map(([key, c]) => [key, c.longLabel]));
-        fillSelect(field(prefix, 'grade'), GRADES.map(g => [g, g]), 'Select Grade');
-        fillSelect(field(prefix, 'year'), YEARS.map(y => [y, `Year ${y}`]), 'Select Year');
-        fillSelect(field(prefix, 'semester'), SEMESTERS.map(s => [s, s]), 'Select Semester');
-    }
+    fillSelect(byId('category'), Object.entries(CATEGORIES).map(([key, c]) => [key, c.longLabel]));
+    fillSelect(byId('grade'), GRADES.map(g => [g, g === 'N/A' ? 'No grade yet' : g]));
+    fillSelect(byId('year'), YEARS.map(y => [y, `Year ${y}`]), 'Select year');
+    labelSemesters();
 }
 
-export function readCourseForm(prefix = '') {
-    const value = name => field(prefix, name).value.trim();
+/** Semester options show the real term ("Winter 2027") once the year and start year are known. */
+export function labelSemesters() {
+    const year = byId('year').value;
+    const current = byId('semester').value;
+    fillSelect(byId('semester'), SEMESTERS.map(s => {
+        const term = year ? termOf(year, s) : null;
+        return [s, term ? `${s} (${termName(term)})` : s];
+    }), 'Select semester');
+    if (current) byId('semester').value = current;
+}
+
+export function readCourseForm() {
+    const value = id => byId(id).value.trim();
     return {
         code: compactCode(value('courseCode')),
         name: value('courseName'),
@@ -38,36 +43,35 @@ export function readCourseForm(prefix = '') {
         grade: value('grade'),
         year: value('year'),
         semester: value('semester'),
-        majorCGPA: field(prefix, 'majorCGPA').checked,
-        completed: field(prefix, 'completed').checked,
+        majorCGPA: byId('majorCGPA').checked,
+        completed: byId('completed').checked,
     };
 }
 
-export function writeCourseForm(prefix, course) {
+export const blankCourse = (overrides = {}) => ({
+    code: '', name: '', prereqs: [], credits: 0.5, category: 'program', grade: 'N/A',
+    year: '', semester: '', majorCGPA: true, completed: false, ...overrides,
+});
+
+export function writeCourseForm(course) {
     const values = {
         courseCode: course.code, courseName: course.name, prerequisites: course.prereqs.join(', '),
-        credits: course.credits, category: course.category, grade: course.grade,
-        year: course.year, semester: course.semester,
+        credits: course.credits, category: course.category, grade: course.grade || 'N/A', year: course.year,
     };
-    for (const [name, value] of Object.entries(values)) field(prefix, name).value = value ?? '';
-    field(prefix, 'majorCGPA').checked = course.majorCGPA;
-    field(prefix, 'completed').checked = course.completed;
-}
-
-export function resetAddForm() {
-    writeCourseForm('', {
-        code: '', name: '', prereqs: [], credits: 0.5, category: 'program', grade: '',
-        year: '', semester: '', majorCGPA: true, completed: false,
-    });
+    for (const [id, value] of Object.entries(values)) byId(id).value = value ?? '';
+    labelSemesters();
+    byId('semester').value = course.semester ?? '';
+    byId('majorCGPA').checked = course.majorCGPA;
+    byId('completed').checked = course.completed;
 }
 
 export function missingFields(course) {
     const missing = [];
-    if (!course.code) missing.push('Course Code');
-    if (!course.name) missing.push('Name');
-    if (!(course.credits > 0)) missing.push('Credits');
-    if (!course.year) missing.push('Year');
-    if (!course.semester) missing.push('Semester');
+    if (!course.code) missing.push('course code');
+    if (!course.name) missing.push('name');
+    if (!(course.credits > 0)) missing.push('credits');
+    if (!course.year) missing.push('year');
+    if (!course.semester) missing.push('semester');
     return missing;
 }
 
@@ -86,7 +90,7 @@ export function planFromFile(data) {
             prereqs: Array.isArray(raw.prereqs) ? raw.prereqs.map(compactCode).filter(Boolean) : [],
             credits: Number(raw.credits) > 0 ? Number(raw.credits) : 0.5,
             category: raw.category in CATEGORIES ? raw.category : 'free',
-            grade: GRADES.includes(raw.grade) ? raw.grade : '',
+            grade: GRADES.includes(raw.grade) ? raw.grade : 'N/A',
             year: YEARS.includes(String(raw.year)) ? String(raw.year) : '1',
             semester: SEMESTERS.includes(raw.semester) ? raw.semester : 'Fall',
             majorCGPA: typeof raw.majorCGPA === 'boolean' ? raw.majorCGPA : true,
@@ -99,5 +103,11 @@ export function planFromFile(data) {
         if (value >= 0) requirements[key] = value;
     }
     const startYear = parseInt(data.startYear, 10);
-    return { courses, requirements, startYear: startYear > 1900 ? startYear : null };
+    return {
+        courses,
+        requirements,
+        startYear: startYear > 1900 ? startYear : null,
+        degreeId: typeof data.degreeId === 'string' ? data.degreeId : null,
+        timetables: data.timetables && typeof data.timetables === 'object' ? data.timetables : {},
+    };
 }

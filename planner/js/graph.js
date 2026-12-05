@@ -1,6 +1,6 @@
 // Prerequisite graph (vis-network). Positions are computed here, not by physics:
 // one row per semester, ordered so courses sit near their prerequisites.
-import { CATEGORIES, DEFAULT_COLOR, SEMESTER_LEVEL_OFFSET } from './constants.js';
+import { CATEGORIES, DEFAULT_COLOR, SEMESTER_LEVEL_OFFSET } from '../../shared/js/constants.js';
 
 const NODE_WIDTH = 200;
 const COLUMN = NODE_WIDTH + 24;

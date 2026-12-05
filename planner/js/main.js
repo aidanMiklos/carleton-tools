@@ -1,129 +1,221 @@
 import { renderNav } from '../../shared/js/nav.js';
 import { byId, el, toast } from '../../shared/js/dom.js';
 import { attachAutocomplete } from '../../shared/js/autocomplete.js';
-import { downloadJson, readJsonFile } from '../../shared/js/storage.js';
-import { getCatalogEntry, getTerms, searchCourses, spacedCode, termCodeFor } from '../../shared/js/data.js';
-import * as State from './state.js';
-import { CATEGORIES } from './constants.js';
+import { downloadJson, readJsonFile, load, save } from '../../shared/js/storage.js';
+import { compactCode, getCatalogEntry, getTerms, searchCourses, spacedCode } from '../../shared/js/data.js';
+import { getDegree, getDegreeIndex, searchDegrees, evaluate } from '../../shared/js/degrees.js';
+import * as Plan from '../../shared/js/plan.js';
+import { CATEGORIES } from '../../shared/js/constants.js';
 import { placementProblems } from './validation.js';
 import { initGraph, renderGraph, fitGraph, toggleFullscreen } from './graph.js';
 import { renderSemesters } from './semesterView.js';
+import { renderRequirements } from './requirementsView.js';
 import { renderSummary } from './summary.js';
 import { initModals, openModal, closeModal, showMessage, showError } from './modals.js';
-import {
-    populateSelects, readCourseForm, writeCourseForm, resetAddForm, missingFields, planFromFile,
-} from './courses.js';
+import { populateSelects, labelSemesters, readCourseForm, writeCourseForm, blankCourse, missingFields, planFromFile } from './courses.js';
 
-let view = 'graph';
-let selectedCode = null;
-let offeredTerms = new Set(); // term codes that have scraped timetable data
+const VIEWS = { semesters: 'Drag courses between semesters. Click one to edit it.', requirements: 'Click a course to add it to your plan.', graph: 'Arrows point from a prerequisite to the course that needs it.' };
+let view = VIEWS[load('planner:view')] ? load('planner:view') : 'semesters';
+let editingCode = null;                 // null while adding
+let offeredTerms = new Set();           // term codes with scraped timetables
+let degree = null;
+let degreeLoading = false;
+let degreesAvailable = true;
+let graphReady = false;
 
 // ---------- rendering ----------
 
 function render() {
-    const { courses, requirements } = State.getPlan();
-    renderSummary(courses, requirements);
-    if (view === 'graph') renderGraph(courses);
-    else renderSemesters(byId('semesterContainer'), courses, semesterHandlers);
+    const plan = Plan.getPlan();
+    const evaluation = degree ? evaluate(degree, plan.courses) : null;
+    renderSummary(plan, degree, evaluation);
+    document.querySelectorAll('.view-tabs [role=tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.view === view)));
+    document.querySelectorAll('[data-panel]').forEach(panel => { panel.hidden = panel.dataset.panel !== view; });
+    byId('viewHint').textContent = VIEWS[view];
+
+    if (view === 'semesters') renderSemesters(byId('semesterContainer'), plan.courses, semesterHandlers);
+    else if (view === 'requirements') renderRequirements(byId('requirementsView'), degree, evaluation, requirementHandlers, { loading: degreeLoading, degreesAvailable });
+    else {
+        if (!graphReady) { initGraph(byId('flowchartCanvas'), openEdit); graphReady = true; }
+        renderGraph(plan.courses);
+    }
+}
+
+function showView(next) {
+    view = next;
+    save('planner:view', view);
+    render();
 }
 
 const semesterHandlers = {
-    onOpen: openCourse,
+    onOpen: openEdit,
+    onAdd: (year, semester) => openAdd({ year, semester }),
+    onSample: loadSample,
     onMove(code, year, semester) {
-        State.update(() => Object.assign(State.findCourse(code), { year, semester }));
+        Plan.update(() => Object.assign(Plan.findCourse(code), { year, semester }));
     },
     onInvalidMove(code, year, semester, problems) {
         showMessage(`Can't move ${code} to ${semester} Year ${year}:`, ...problems);
     },
-    scheduleLink(year, semester, courses) {
-        const term = termCodeFor(State.getPlan().startYear, year, semester);
-        const todo = courses.filter(c => !c.completed).map(c => c.code);
-        if (!term || !offeredTerms.has(term) || todo.length === 0) return null;
-        return `../scheduler/?term=${term}&courses=${todo.join(',')}`;
+    termInfo(year, semester, here) {
+        const term = Plan.termOf(year, semester);
+        if (!term) return null;
+        const todo = here.filter(c => !c.completed);
+        let action = null;
+        if (offeredTerms.has(term) && todo.length) {
+            action = Plan.getTimetable(term)
+                ? { href: `../scheduler/?term=${term}`, text: '📅 View timetable', title: 'Open your saved timetable for this term' }
+                : { href: `../scheduler/?term=${term}&courses=${todo.map(c => c.code).join(',')}`, text: '📅 Build timetable →', title: 'Find conflict-free sections for these courses' };
+        }
+        return { label: Plan.termName(term), now: term === Plan.currentTermCode(), action };
+    },
+    sectionOf(course) {
+        const timetable = Plan.getTimetable(Plan.termOf(course.year, course.semester));
+        const sections = timetable?.sections.filter(s => compactCode(s.code) === course.code).map(s => s.section);
+        return sections?.length ? sections.join(' + ') : null;
     },
 };
 
-function showView(next) {
-    view = next;
-    const graph = view === 'graph';
-    byId('flowchart').hidden = !graph;
-    byId('semesterView').hidden = graph;
-    byId('recenterButton').hidden = !graph;
-    byId('fullscreenButton').hidden = !graph;
-    byId('toFlowchartView').setAttribute('aria-pressed', String(graph));
-    byId('toSemesterView').setAttribute('aria-pressed', String(!graph));
-    byId('viewTitle').textContent = graph ? 'Prerequisite map' : 'Semester view (drag courses between terms)';
-    render();
-}
+const requirementHandlers = {
+    onChoose: openSettings,
+    onOpen: openEdit,
+    onAdd: (code, title, credits) => {
+        openAdd({ code: compactCode(code), name: title ?? '', credits: credits || 0.5 });
+        fillFromCatalog(code, { keepName: Boolean(title) });
+    },
+};
 
-// ---------- adding and editing courses ----------
+// ---------- the course dialog (add and edit) ----------
 
-function addCourse(event) {
-    event.preventDefault();
-    const course = readCourseForm();
-    byId('addError').hidden = true;
-    const missing = missingFields(course);
-    if (missing.length) return showError('addError', `Please fill in: ${missing.join(', ')}.`);
-    if (State.findCourse(course.code)) return showError('addError', `${course.code} is already in your plan.`);
-    const problems = placementProblems(State.getCourses(), course);
-    if (problems.length) return showError('addError', problems.join(' '));
-
-    State.update(plan => plan.courses.push(course));
-    resetAddForm();
+function openAdd(prefill = {}) {
+    editingCode = null;
+    writeCourseForm(blankCourse(prefill));
+    byId('courseModalTitle').textContent = 'Add a course';
+    byId('courseSubmit').textContent = 'Add Course';
+    byId('courseCode').disabled = false;
+    byId('deleteCourseButton').hidden = true;
     byId('catalogHint').hidden = true;
-    toast(`Added ${course.code}`);
+    openModal('courseModal');
+    byId(prefill.code ? (prefill.year ? 'courseSubmit' : 'year') : 'courseCode').focus();
 }
 
-function openCourse(code) {
-    const course = State.findCourse(code);
+function openEdit(code) {
+    const course = Plan.findCourse(code);
     if (!course) return;
-    selectedCode = code;
-    writeCourseForm('modal', course);
+    editingCode = code;
+    writeCourseForm(course);
+    byId('courseModalTitle').textContent = `${spacedCode(code)}: course properties`;
+    byId('courseSubmit').textContent = 'Save';
+    byId('courseCode').disabled = true;
+    byId('deleteCourseButton').hidden = false;
+    byId('catalogHint').hidden = true;
     openModal('courseModal');
 }
 
-function updateCourse(event) {
+function submitCourse(event) {
     event.preventDefault();
-    const edited = { ...readCourseForm('modal'), code: selectedCode };
-    const missing = missingFields(edited);
-    if (missing.length) return showError('modalError', `Please fill in: ${missing.join(', ')}.`);
-    const problems = placementProblems(State.getCourses(), edited);
-    if (problems.length) return showError('modalError', problems.join(' '));
+    const course = { ...readCourseForm(), ...(editingCode ? { code: editingCode } : {}) };
+    const missing = missingFields(course);
+    if (missing.length) return showError('courseError', `Please fill in the ${missing.join(', ')}.`);
+    if (!editingCode && Plan.findCourse(course.code)) return showError('courseError', `${course.code} is already in your plan.`);
+    const problems = placementProblems(Plan.getCourses(), course);
+    if (problems.length) return showError('courseError', problems.join(' '));
 
-    State.update(() => Object.assign(State.findCourse(selectedCode), edited));
+    if (editingCode) Plan.update(() => Object.assign(Plan.findCourse(editingCode), course));
+    else Plan.update(plan => plan.courses.push(course));
     closeModal('courseModal');
+    toast(editingCode ? `Saved ${course.code}` : `Added ${course.code} to ${course.semester} Year ${course.year}`);
 }
 
 function deleteCourse() {
-    const code = selectedCode;
-    State.update(plan => {
+    const code = editingCode;
+    if (!confirm(`Remove ${code} from your plan?`)) return;
+    Plan.update(plan => {
         plan.courses = plan.courses.filter(c => c.code !== code);
         plan.courses.forEach(c => { c.prereqs = c.prereqs.filter(p => p !== code); });
     });
     closeModal('courseModal');
-    toast(`Deleted ${code}`);
+    toast(`Removed ${code}`);
 }
 
-/** Fill name/credits from the scraped calendar data when a known code is entered. */
-async function fillFromCatalog(code) {
+/** Fill the name and credits from the scraped data, and prerequisites that are already in the plan. */
+async function fillFromCatalog(code, { keepName = false } = {}) {
     const hint = byId('catalogHint');
     const entry = await getCatalogEntry(code);
     if (!entry) { hint.hidden = true; return; }
-    byId('courseName').value = entry.title;
+    if (!keepName || !byId('courseName').value) byId('courseName').value = entry.title;
     if (entry.credits > 0) byId('credits').value = entry.credits;
-    hint.textContent = entry.prereqs ? `Calendar prerequisites for ${spacedCode(code)}: ${entry.prereqs}` : '';
+    if (entry.prereqs && !byId('prerequisites').value) {
+        const mentioned = [...entry.prereqs.matchAll(/\b([A-Z]{3,4})\s?(\d{4})\b/g)].map(m => m[1] + m[2]);
+        const inPlan = [...new Set(mentioned)].filter(c => Plan.findCourse(c));
+        byId('prerequisites').value = inPlan.join(', ');
+    }
+    hint.textContent = entry.prereqs ? `Calendar prerequisites: ${entry.prereqs}` : '';
     hint.hidden = !entry.prereqs;
+}
+
+// ---------- settings dialog ----------
+
+const REQUIREMENT_FIELDS = {
+    reqTotal: 'totalCreditsRequired', reqProgram: 'programCreditsRequired',
+    reqBreadth: 'breadthCreditsRequired', reqFree: 'freeCreditsRequired',
+};
+let pendingDegree = null;
+
+function showChosenDegree(entry) {
+    byId('degreeChosen').replaceChildren(entry
+        ? el('span', {}, '✔ ', el('b', {}, entry.name), ` (${entry.program})`)
+        : (degreesAvailable ? 'None chosen. The requirements view checks your plan against it.' : 'Degree requirements haven\'t been downloaded yet.'));
+    byId('degreeClear').hidden = !entry;
+}
+
+async function openSettings() {
+    const plan = Plan.getPlan();
+    for (const [id, key] of Object.entries(REQUIREMENT_FIELDS)) byId(id).value = plan.requirements[key];
+    byId('startYear').value = plan.startYear ?? '';
+    byId('degreeSearch').value = '';
+    const index = await getDegreeIndex();
+    pendingDegree = index.find(d => d.id === plan.degreeId) ?? null;
+    showChosenDegree(pendingDegree);
+    openModal('settingsModal');
+}
+
+function saveSettings(event) {
+    event.preventDefault();
+    const values = Object.fromEntries(Object.entries(REQUIREMENT_FIELDS).map(([id, key]) => [key, parseFloat(byId(id).value)]));
+    if (Object.values(values).some(v => !(v >= 0))) return showError('settingsError', 'Enter a number of 0 or more for every credit category.');
+    const { totalCreditsRequired: total, ...parts } = values;
+    if (Object.values(parts).reduce((a, b) => a + b, 0) > total) return showError('settingsError', 'The credit categories add up to more than the total.');
+    const startYear = byId('startYear').value ? parseInt(byId('startYear').value, 10) : null;
+    const degreeId = pendingDegree?.id ?? null;
+    const changedDegree = degreeId !== Plan.getPlan().degreeId;
+    if (pendingDegree?.credits) values.totalCreditsRequired = pendingDegree.credits;
+    Plan.update(plan => { plan.requirements = values; plan.startYear = startYear; plan.degreeId = degreeId; });
+    closeModal('settingsModal');
+    labelSemesters();
+    if (changedDegree && degreeId) showView('requirements');
+}
+
+async function loadDegree() {
+    const id = Plan.getPlan().degreeId;
+    if (degree?.id === id) return;
+    degree = null;
+    degreeLoading = Boolean(id);
+    render();
+    degree = await getDegree(id);
+    degreeLoading = false;
+    render();
 }
 
 // ---------- plan files ----------
 
 function confirmReplace(what) {
-    return State.getCourses().length === 0 || confirm(`${what} will replace your current plan. Export it first if you want to keep it. Continue?`);
+    return Plan.getCourses().length === 0 || confirm(`${what} will replace your current plan. Export it first if you want to keep it. Continue?`);
 }
 
 function exportPlan() {
-    const { courses, requirements, startYear } = State.getPlan();
-    downloadJson('course-plan.json', { courses, requirements, startYear });
+    const { courses, requirements, startYear, degreeId, timetables } = Plan.getPlan();
+    downloadJson('course-plan.json', { app: 'carleton-tools/plan', courses, requirements, startYear, degreeId, timetables });
     toast('Plan exported');
 }
 
@@ -134,7 +226,7 @@ async function importPlan(event) {
     try {
         const plan = planFromFile(await readJsonFile(file));
         if (!confirmReplace('Importing')) return;
-        State.replacePlan(plan);
+        Plan.replacePlan(plan);
         toast(`Imported ${plan.courses.length} courses`);
     } catch (error) {
         showMessage(`Couldn't import ${file.name}:`, error.message);
@@ -145,7 +237,10 @@ async function loadSample() {
     if (!confirmReplace('The sample plan')) return;
     try {
         const response = await fetch('sample-plan.json');
-        State.replacePlan(planFromFile(await response.json()));
+        const plan = planFromFile(await response.json());
+        const index = await getDegreeIndex();
+        if (!index.some(d => d.id === plan.degreeId)) plan.degreeId = null;
+        Plan.replacePlan(plan);
         toast('Sample plan loaded');
     } catch (error) {
         showMessage("Couldn't load the sample plan:", error.message);
@@ -153,36 +248,9 @@ async function loadSample() {
 }
 
 function clearPlan() {
-    if (State.getCourses().length && !confirm('Delete every course in your plan? This cannot be undone.')) return;
-    State.clearPlan();
+    if (!Plan.isEmpty() && !confirm('Delete every course, your degree choice and saved timetables? This cannot be undone.')) return;
+    Plan.clearPlan();
     toast('Plan cleared');
-}
-
-// ---------- degree settings ----------
-
-const REQUIREMENT_FIELDS = {
-    reqTotal: 'totalCreditsRequired', reqProgram: 'programCreditsRequired',
-    reqBreadth: 'breadthCreditsRequired', reqFree: 'freeCreditsRequired',
-};
-
-function openRequirements() {
-    const { requirements, startYear } = State.getPlan();
-    for (const [id, key] of Object.entries(REQUIREMENT_FIELDS)) byId(id).value = requirements[key];
-    byId('startYear').value = startYear ?? '';
-    openModal('requirementsModal');
-}
-
-function saveRequirements(event) {
-    event.preventDefault();
-    const values = Object.fromEntries(Object.entries(REQUIREMENT_FIELDS).map(([id, key]) => [key, parseFloat(byId(id).value)]));
-    if (Object.values(values).some(v => !(v >= 0))) return showError('requirementsError', 'Enter a number of 0 or more for every requirement.');
-    const { totalCreditsRequired: total, ...parts } = values;
-    if (Object.values(parts).reduce((a, b) => a + b, 0) > total) {
-        return showError('requirementsError', 'The categories add up to more than the total.');
-    }
-    const startYear = byId('startYear').value ? parseInt(byId('startYear').value, 10) : null;
-    State.update(plan => { plan.requirements = values; plan.startYear = startYear; });
-    closeModal('requirementsModal');
 }
 
 // ---------- setup ----------
@@ -194,58 +262,82 @@ function renderLegend() {
     );
 }
 
+function fillStartYears() {
+    const now = new Date().getFullYear();
+    byId('startYear').replaceChildren(new Option('Not set', ''),
+        ...Array.from({ length: 12 }, (_, i) => now + 1 - i).map(y => new Option(`Fall ${y}`, String(y))));
+}
+
 function init() {
     renderNav('planner');
     initModals();
     populateSelects();
-    resetAddForm();
+    fillStartYears();
     renderLegend();
-    initGraph(byId('flowchartCanvas'), openCourse);
 
-    byId('addCourseForm').addEventListener('submit', addCourse);
-    byId('courseModalForm').addEventListener('submit', updateCourse);
+    byId('courseForm').addEventListener('submit', submitCourse);
+    byId('year').addEventListener('change', labelSemesters);
     byId('deleteCourseButton').addEventListener('click', deleteCourse);
-    byId('requirementsForm').addEventListener('submit', saveRequirements);
-    byId('requirementsButton').addEventListener('click', openRequirements);
+    byId('addButton').addEventListener('click', () => openAdd());
+    byId('settingsForm').addEventListener('submit', saveSettings);
+    byId('settingsButton').addEventListener('click', openSettings);
+    byId('settingsLink').addEventListener('click', event => { event.preventDefault(); openSettings(); });
+    byId('degreeClear').addEventListener('click', () => { pendingDegree = null; showChosenDegree(null); });
     byId('exportButton').addEventListener('click', exportPlan);
     byId('importButton').addEventListener('click', () => byId('importInput').click());
     byId('importInput').addEventListener('change', importPlan);
     byId('sampleButton').addEventListener('click', loadSample);
     byId('clearButton').addEventListener('click', clearPlan);
-    byId('toSemesterView').addEventListener('click', () => showView('semesters'));
-    byId('toFlowchartView').addEventListener('click', () => showView('graph'));
+    document.querySelectorAll('.view-tabs [role=tab]').forEach(tab => tab.addEventListener('click', () => showView(tab.dataset.view)));
     byId('recenterButton').addEventListener('click', () => fitGraph());
     byId('fullscreenButton').addEventListener('click', () => toggleFullscreen(byId('flowchart')));
-
-    const toggleTable = () => {
+    byId('creditsToggle').addEventListener('click', () => {
         const table = byId('creditsTable');
         table.hidden = !table.hidden;
         byId('creditsToggle').setAttribute('aria-expanded', String(!table.hidden));
         byId('creditsToggle').textContent = table.hidden ? 'Breakdown ▾' : 'Hide ▴';
-    };
-    byId('creditsToggle').addEventListener('click', toggleTable);
-    byId('creditsProgress').addEventListener('click', toggleTable);
+    });
 
-    // Course codes complete from the scraped calendar; prerequisites from the plan.
+    // Course codes complete from the scraped timetables; prerequisites from the plan.
     attachAutocomplete(byId('courseCode'), async query =>
         (await searchCourses(query)).map(([code, title]) => ({ value: code, hint: title })),
-    { delay: 150, onPick: fillFromCatalog });
+    { delay: 150, onPick: code => fillFromCatalog(code) });
     byId('courseCode').addEventListener('change', event => {
         if (event.target.value.trim() && !byId('courseName').value) fillFromCatalog(event.target.value);
     });
-    const planCodes = query => State.getCourses()
+    attachAutocomplete(byId('prerequisites'), query => Plan.getCourses()
         .map(c => c.code)
         .filter(code => code.includes(query.toUpperCase().replace(/\s+/g, '')))
-        .map(code => ({ value: code }));
-    attachAutocomplete(byId('prerequisites'), planCodes, { multi: true });
-    attachAutocomplete(byId('modalPrerequisites'), planCodes, { multi: true });
+        .map(code => ({ value: code })), { multi: true });
+    attachAutocomplete(byId('degreeSearch'), async query =>
+        (await searchDegrees(query)).map(d => ({ value: d.id, label: d.name, hint: d.program })),
+    { delay: 120, onPick: async id => {
+        pendingDegree = (await getDegreeIndex()).find(d => d.id === id) ?? null;
+        byId('degreeSearch').value = '';
+        showChosenDegree(pendingDegree);
+    } });
 
-    State.subscribe(render);
+    Plan.subscribe(() => { render(); if (degree?.id !== Plan.getPlan().degreeId) loadDegree(); });
     render();
+    loadDegree();
+    getDegreeIndex().then(index => { degreesAvailable = index.length > 0; if (view === 'requirements') render(); });
     getTerms().then(terms => {
         offeredTerms = new Set(terms.map(t => t.code));
         if (view === 'semesters') render();
     });
+
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
+}
+
+/** Deep links from the home page: #add, #settings, #sample, or a view name. */
+function handleHash() {
+    const hash = location.hash.slice(1);
+    if (hash === 'settings') openSettings();
+    else if (hash === 'add') openAdd();
+    else if (hash === 'sample') loadSample();
+    else if (hash in VIEWS) showView(hash);
+    if (hash) history.replaceState(null, '', location.pathname);
 }
 
 init();

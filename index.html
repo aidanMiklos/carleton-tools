@@ -4,86 +4,85 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Carleton Tools</title>
-    <meta name="description" content="Free planning tools for Carleton University students: a degree planner and a timetable scheduler.">
+    <meta name="description" content="Free planning tools for Carleton University students: plan your degree, check its requirements, and build a conflict-free timetable.">
     <link rel="icon" type="image/png" href="shared/images/aidanweblogo.png">
     <link rel="stylesheet" href="shared/css/theme.css">
-    <style>
-        .home { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; }
-        .welcome h1 { margin: 0 0 6px; font-size: 20px; color: var(--red-dark); }
-        .welcome p { margin: 0 0 8px; }
-        .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .tool { display: flex; gap: 10px; padding: 10px; background: #fff; border: 1px solid var(--grey-3); color: inherit; text-decoration: none; }
-        .tool:hover { border-color: var(--red); background: var(--red-soft); }
-        .tool .icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; font-size: 26px;
-            background: linear-gradient(#fff, #e4e4e0); border: 1px solid var(--grey-4); border-radius: 4px; box-shadow: inset 1px 1px 0 #fff; }
-        .tool h2 { margin: 0 0 3px; font-size: 14px; color: var(--link); text-decoration: underline; }
-        .tool p { margin: 0; }
-        .steps { margin: 0; padding-left: 20px; }
-        .steps li { margin-bottom: 4px; }
-        .news dt { font-weight: bold; color: var(--red-dark); }
-        .news dd { margin: 0 0 8px; }
-        @media (max-width: 760px) { .home, .tools { grid-template-columns: 1fr; } }
-    </style>
-    <script type="module">
-        import { renderNav } from './shared/js/nav.js';
-        renderNav('home');
-    </script>
+    <link rel="stylesheet" href="home.css">
+    <script src="home.js" type="module"></script>
 </head>
 <body>
     <div class="home">
-        <div>
-            <section class="window">
-                <h2 class="titlebar">Welcome</h2>
-                <div class="window-body welcome">
+        <div id="main">
+            <!-- First visit: a two-question setup -->
+            <section class="window" id="welcome" hidden>
+                <h2 class="titlebar">Welcome to Carleton Tools</h2>
+                <div class="window-body">
                     <h1>Plan your degree. Build your timetable.</h1>
-                    <p>Free tools for Carleton students. Everything is saved in your own browser: no account, no sign-up, nothing sent anywhere.</p>
-                    <div class="tools">
-                        <a class="tool" href="planner/">
-                            <span class="icon" aria-hidden="true">🎓</span>
-                            <span><h2>Degree Planner</h2><p>Lay out every course year by year, see the prerequisite map, and track your credits and CGPA.</p></span>
-                        </a>
-                        <a class="tool" href="scheduler/">
-                            <span class="icon" aria-hidden="true">📅</span>
-                            <span><h2>Timetable Scheduler</h2><p>Pick a term's courses and get conflict-free timetables that fit the days and hours you want.</p></span>
-                        </a>
-                    </div>
+                    <p>One plan, used by every tool: map out your courses term by term, check them against your degree's requirements, then turn a term into a conflict-free timetable. It's all saved in your browser, with no account.</p>
+                    <form id="setupForm" class="setup" autocomplete="off">
+                        <label class="label">1. I started at Carleton in<select id="setupYear"></select></label>
+                        <div class="label">2. My degree is
+                            <input id="setupDegree" type="search" placeholder="Search, e.g. computer science honours">
+                            <small id="setupDegreeChosen">Optional. You can change it later.</small>
+                        </div>
+                        <div class="setup-go"><button class="btn btn-primary btn-big" type="submit">Start Planning »</button></div>
+                    </form>
+                    <p class="small muted">Just looking? <a href="planner/#sample">Open the planner with a sample student</a> or go straight to the <a href="scheduler/">timetable scheduler</a>.</p>
                 </div>
             </section>
+
+            <!-- Returning visitor: a dashboard -->
+            <section class="window" id="degreeBox" hidden>
+                <h2 class="titlebar"><span id="degreeName">My degree</span><span class="right"><a href="planner/">Open planner »</a></span></h2>
+                <div class="window-body" id="degreeBody"></div>
+            </section>
+            <section class="window" id="termBox" hidden>
+                <h2 class="titlebar"><span id="termTitle">Next term</span><span class="right" id="termLink"></span></h2>
+                <div class="window-body" id="termBody"></div>
+            </section>
+
             <section class="window">
-                <h2 class="titlebar">How they work together</h2>
-                <div class="window-body">
-                    <ol class="steps">
-                        <li>In the <a href="planner/">Degree Planner</a>, add your courses (or try <em>Load Sample Plan</em>).</li>
-                        <li>Open <em>Degree Settings</em> and enter the year you started.</li>
-                        <li>Switch to the semester view and click <em>Schedule this term</em> on an upcoming semester.</li>
-                        <li>The scheduler opens with those courses. Press <em>Find Schedules</em>, then <em>Copy CRNs</em> for registration.</li>
-                    </ol>
+                <h2 class="titlebar">The tools</h2>
+                <div class="window-body tools">
+                    <a class="tool" href="planner/">
+                        <span class="icon" aria-hidden="true">🎓</span>
+                        <span><b class="tool-name">Degree Planner</b><span>Courses term by term, your degree's requirements, a prerequisite map, credits and CGPA.</span></span>
+                    </a>
+                    <a class="tool" href="scheduler/">
+                        <span class="icon" aria-hidden="true">📅</span>
+                        <span><b class="tool-name">Timetable Scheduler</b><span>Pick a term's courses and get conflict-free sections that fit the days and hours you want.</span></span>
+                    </a>
                 </div>
             </section>
         </div>
         <aside>
             <section class="window dark">
+                <h2 class="titlebar">How it fits together</h2>
+                <div class="window-body">
+                    <ol class="steps">
+                        <li>Add your courses to the <a href="planner/">planner</a>, term by term.</li>
+                        <li>Pick your degree to see which requirements are covered.</li>
+                        <li>Click <em>Build timetable</em> on an upcoming term.</li>
+                        <li>Choose a timetable and <em>Save to My Plan</em>. Its sections appear in your plan, ready to register.</li>
+                    </ol>
+                </div>
+            </section>
+            <section class="window dark">
+                <h2 class="titlebar">Data</h2>
+                <div class="window-body" id="dataBox"><span class="muted">Loading…</span></div>
+            </section>
+            <section class="window dark">
                 <h2 class="titlebar">What's new</h2>
                 <div class="window-body">
                     <dl class="news">
                         <dt>December 2026</dt>
-                        <dd>Planner and scheduler joined into one site. Plans now save automatically.</dd>
-                        <dd>Winter 2027 and Fall 2026 sections added.</dd>
+                        <dd>Degree requirements from the undergraduate calendar, checked against your plan.</dd>
+                        <dd>Timetables save into your plan.</dd>
+                        <dd>Planner and scheduler joined into one site.</dd>
                     </dl>
                 </div>
             </section>
-            <section class="window dark">
-                <h2 class="titlebar">Terms available</h2>
-                <div class="window-body" id="termsBox"><span class="muted">Loading…</span></div>
-            </section>
         </aside>
     </div>
-    <script type="module">
-        import { getTerms } from './shared/js/data.js';
-        const terms = await getTerms();
-        document.getElementById('termsBox').innerHTML = terms.length
-            ? terms.map(t => `<div><b>${t.name}</b> <span class="muted small">(${t.subjects.reduce((n, s) => n + s.courses, 0)} courses)</span></div>`).join('')
-            : '<span class="muted">No timetable data yet.</span>';
-    </script>
 </body>
 </html>

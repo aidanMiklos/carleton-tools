@@ -21,6 +21,8 @@ export function save(key, value) {
     }
 }
 
+export const storageKey = key => PREFIX + key;
+
 export function remove(key) {
     localStorage.removeItem(PREFIX + key);
 }

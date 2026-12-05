@@ -1,11 +1,14 @@
-// Credit totals, progress bar and CGPA.
+// The "My degree" box: credit totals, progress bar, CGPA.
 import { byId, el } from '../../shared/js/dom.js';
-import { CATEGORIES, GRADE_POINTS } from './constants.js';
+import { CATEGORIES, GRADE_POINTS } from '../../shared/js/constants.js';
+import { termName, termOf } from '../../shared/js/plan.js';
 
 const fmt = n => n.toFixed(1);
 const REQUIRED_KEY = { program: 'programCreditsRequired', breadth: 'breadthCreditsRequired', free: 'freeCreditsRequired' };
 
-export function renderSummary(courses, requirements) {
+/** degree: the chosen degree (or null); evaluation: evaluate(degree, courses) (or null). */
+export function renderSummary(plan, degree, evaluation) {
+    const { courses, requirements, startYear } = plan;
     const completed = { total: 0, program: 0, breadth: 0, free: 0 };
     const planned = { total: 0, program: 0, breadth: 0, free: 0 };
     for (const course of courses) {
@@ -13,7 +16,15 @@ export function renderSummary(courses, requirements) {
         bucket.total += course.credits;
         if (course.category in bucket) bucket[course.category] += course.credits;
     }
-    const required = requirements.totalCreditsRequired;
+    const required = degree?.credits ?? requirements.totalCreditsRequired;
+
+    byId('degreeTitle').textContent = degree ? degree.name : 'My degree';
+    const started = startYear ? `Started ${termName(termOf('1', 'Fall'))}` : null;
+    byId('degreeLine').replaceChildren(...(degree
+        ? [el('b', {}, degree.program), started ? ` · ${started}` : '',
+            evaluation ? ` · requirements ${Math.round((evaluation.done / evaluation.required) * 100)}% met` : '']
+        : [el('a', { href: '#', onclick: e => { e.preventDefault(); byId('settingsButton').click(); } }, 'Choose your degree and start year'),
+            ' to see real term names and your degree requirements.']));
 
     byId('completedCredits').textContent = fmt(completed.total);
     byId('plannedCredits').textContent = fmt(planned.total);
@@ -38,35 +49,30 @@ export function renderSummary(courses, requirements) {
 
 function renderMessage(done, planned, required) {
     const box = byId('creditsMessage');
-    const lines = [];
     const unplanned = required - done - planned;
-    if (done >= required) {
-        lines.push([`🎉 You have completed all `, b(fmt(required)), ' required credits.']);
-        if (unplanned < 0) lines.push(['You also have ', b(fmt(-unplanned)), ' credits planned beyond the requirement.']);
-    } else {
-        lines.push(['You need ', b(`${fmt(required - done)} more completed credits`), ' to graduate.']);
-        if (unplanned > 0) lines.push(['You still need to plan ', b(`${fmt(unplanned)} more credits`), '.']);
-        else if (unplanned < 0) lines.push(['You have planned ', b(`${fmt(-unplanned)} credits`), ` more than the ${fmt(required)} required.`]);
-        else lines.push(['All credits are planned. Focus on completing the remaining courses!']);
-    }
+    let line;
+    if (done >= required) line = ['🎉 You have completed all ', b(fmt(required)), ' required credits.'];
+    else if (unplanned > 0) line = ['Still to plan: ', b(`${fmt(unplanned)} credits`), '.'];
+    else if (unplanned < 0) line = ['You have planned ', b(`${fmt(-unplanned)} credits`), ` more than the ${fmt(required)} required.`];
+    else line = ['Every credit is planned. Now finish them!'];
     box.classList.toggle('done', done >= required);
-    box.replaceChildren(...lines.flatMap((line, i) => (i ? [el('br'), ...line] : line)));
+    box.replaceChildren(...line);
 }
 
 const b = text => el('b', {}, text);
 
-function renderCgpa(courses) {
-    let points = 0, credits = 0, majorPoints = 0, majorCredits = 0;
+export function cgpaOf(courses, majorOnly = false) {
+    let points = 0, credits = 0;
     for (const course of courses) {
         const gradePoint = GRADE_POINTS[course.grade];
-        if (!course.completed || gradePoint === undefined) continue;
+        if (!course.completed || gradePoint === undefined || (majorOnly && !course.majorCGPA)) continue;
         points += gradePoint * course.credits;
         credits += course.credits;
-        if (course.majorCGPA) {
-            majorPoints += gradePoint * course.credits;
-            majorCredits += course.credits;
-        }
     }
-    byId('cgpa').textContent = credits ? (points / credits).toFixed(2) : 'N/A';
-    byId('majorCgpa').textContent = majorCredits ? (majorPoints / majorCredits).toFixed(2) : 'N/A';
+    return credits ? (points / credits).toFixed(2) : 'N/A';
+}
+
+function renderCgpa(courses) {
+    byId('cgpa').textContent = cgpaOf(courses);
+    byId('majorCgpa').textContent = cgpaOf(courses, true);
 }
