@@ -1,0 +1,169 @@
+// Finds conflict-free timetables. Pure functions over the scraper's section data,
+// so it can run (and be tested) without a browser.
+
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+export const toMinutes = time => {
+    const [h, m] = String(time).split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+};
+
+export const isOnline = section => /online/i.test(section.mode);
+export const isFull = section => /^full/i.test(section.status);
+
+/** Lectures/seminars have letter-only section ids (A, B, W); tutorials and labs have digits (A1, B03, L2). */
+const isPrimaryId = id => /^[A-Z]+$/.test(id);
+
+// "Also register in" entries are usually bare ids ("A1"), sometimes prefixed with the course code.
+const sectionIdOf = ref => String(ref).trim().split(/\s+/).at(-1).toUpperCase();
+
+/**
+ * Every valid way to take one course: a primary section plus one section from each
+ * of its "also register in" groups.
+ * @param {object} course  {code, sections: [...]}
+ * @param {(section) => boolean} allowed  filter (time windows, online, full, professor...)
+ * @param {{professor?: string, lockedCrns?: Set<string>}} options
+ * @returns {object[][]}  list of options, each a list of sections
+ */
+export function courseOptions(course, allowed, { professor = null, lockedCrns = new Set() } = {}) {
+    const byId = new Map(course.sections.map(s => [s.section, s]));
+    let primaries = course.sections.filter(s => isPrimaryId(s.section));
+    if (primaries.length === 0) primaries = course.sections; // tutorial-only offerings
+
+    const options = [];
+    for (const primary of primaries) {
+        if (!allowed(primary)) continue;
+        if (professor && primary.instructor !== professor) continue;
+
+        let groups = (primary.alsoRegister ?? [])
+            .map(group => group.map(sectionIdOf).map(id => byId.get(id)).filter(Boolean))
+            .filter(group => group.length > 0);
+        if (groups.length === 0) {
+            // Some listings only record the link on the tutorial side.
+            const linked = course.sections.filter(s => s !== primary && !isPrimaryId(s.section)
+                && (s.alsoRegister ?? []).flat().map(sectionIdOf).includes(primary.section));
+            if (linked.length) groups = [linked];
+        }
+        groups = groups.map(group => group.filter(allowed));
+        if (groups.some(group => group.length === 0)) continue; // a required component has no usable section
+
+        for (const combo of cartesian(groups)) {
+            const option = [primary, ...combo];
+            if (!internallyConsistent(option)) continue;
+            options.push(option);
+        }
+    }
+    // If the user locked sections of this course, keep only options that include all of them.
+    const locked = course.sections.filter(s => lockedCrns.has(s.crn)).map(s => s.crn);
+    return locked.length ? options.filter(o => locked.every(crn => o.some(s => s.crn === crn))) : options;
+}
+
+function* cartesian(groups, i = 0, picked = []) {
+    if (i === groups.length) { yield picked; return; }
+    for (const item of groups[i]) yield* cartesian(groups, i + 1, [...picked, item]);
+}
+
+const internallyConsistent = sections => !sections.some((a, i) => sections.slice(i + 1).some(b => sectionsConflict(a, b)));
+
+function datesOverlap(a, b) {
+    if (!a.start || !a.end || !b.start || !b.end) return true; // unknown dates: assume they overlap
+    return a.start <= b.end && b.start <= a.end;
+}
+
+export function sectionsConflict(a, b) {
+    if (!datesOverlap(a, b)) return false; // e.g. early- and late-summer halves
+    for (const m of a.meetings) {
+        for (const n of b.meetings) {
+            if (m.day !== n.day) continue;
+            if (toMinutes(m.start) < toMinutes(n.end) && toMinutes(n.start) < toMinutes(m.end)) return true;
+        }
+    }
+    return false;
+}
+
+/** Filter built from the user's settings. timePrefs: {Mon: {enabled, earliest: "08:00", latest: "20:00"}, ...} */
+export function makeFilter({ timePrefs = {}, excludeOnline = false, excludeFull = false } = {}) {
+    return section => {
+        if (excludeOnline && isOnline(section)) return false;
+        if (excludeFull && isFull(section)) return false;
+        return section.meetings.every(m => {
+            const pref = timePrefs[m.day];
+            if (!pref) return true; // weekends / days without settings
+            if (!pref.enabled) return false;
+            const earliest = toMinutes(pref.earliest) ?? 0;
+            const latest = toMinutes(pref.latest) ?? 24 * 60;
+            return toMinutes(m.start) >= earliest && toMinutes(m.end) <= latest;
+        });
+    };
+}
+
+/** Lower is better: fewer days on campus, then less idle time between classes, then later starts. */
+export function scoreSchedule(sections) {
+    const byDay = new Map();
+    for (const s of sections) {
+        for (const m of s.meetings) {
+            if (!byDay.has(m.day)) byDay.set(m.day, []);
+            byDay.get(m.day).push([toMinutes(m.start), toMinutes(m.end)]);
+        }
+    }
+    let gaps = 0, earlyStarts = 0;
+    for (const blocks of byDay.values()) {
+        blocks.sort((a, b) => a[0] - b[0]);
+        for (let i = 1; i < blocks.length; i++) gaps += Math.max(0, blocks[i][0] - blocks[i - 1][1]);
+        earlyStarts += Math.max(0, 10 * 60 - blocks[0][0]);
+    }
+    return { days: byDay.size, gaps, earlyStarts };
+}
+
+const compareScores = (a, b) => a.days - b.days || a.gaps - b.gaps || a.earlyStarts - b.earlyStarts;
+
+/**
+ * @param {object[]} courses  course objects from the data
+ * @param {{lockedSections?: object[], professors?: Record<string,string>, limit?: number,
+ *          searchCap?: number} & Parameters<typeof makeFilter>[0]} settings
+ * @returns {{schedules: {sections: object[], score: object}[], unschedulable: string[], truncated: boolean}}
+ */
+export function findSchedules(courses, settings = {}) {
+    const { lockedSections = [], professors = {}, limit = 10, searchCap = 5000 } = settings;
+    const allowed = makeFilter(settings);
+    const lockedCrns = new Set(lockedSections.map(s => s.crn));
+    const scheduledCodes = new Set(courses.map(c => c.code));
+    // Locked sections of courses that aren't being auto-scheduled are fixed in place.
+    const fixed = lockedSections.filter(s => !scheduledCodes.has(s.code));
+
+    const perCourse = courses.map(course => ({
+        code: course.code,
+        options: courseOptions(course, allowed, { professor: professors[course.code], lockedCrns }),
+    }));
+    const unschedulable = perCourse.filter(c => c.options.length === 0).map(c => c.code);
+    if (unschedulable.length || !internallyConsistent(fixed)) {
+        return { schedules: [], unschedulable, truncated: false };
+    }
+
+    // Most constrained course first keeps the search small.
+    perCourse.sort((a, b) => a.options.length - b.options.length);
+    const found = [];
+    let truncated = false;
+    const chosen = [...fixed];
+
+    (function search(i) {
+        if (found.length >= searchCap) { truncated = true; return; }
+        if (i === perCourse.length) {
+            found.push([...chosen]);
+            return;
+        }
+        for (const option of perCourse[i].options) {
+            if (option.some(s => chosen.some(c => sectionsConflict(s, c)))) continue;
+            chosen.push(...option);
+            search(i + 1);
+            chosen.length -= option.length;
+            if (truncated) return;
+        }
+    })(0);
+
+    const schedules = found
+        .map(sections => ({ sections, score: scoreSchedule(sections) }))
+        .sort((a, b) => compareScores(a.score, b.score))
+        .slice(0, limit);
+    return { schedules, unschedulable: [], truncated };
+}

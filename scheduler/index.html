@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timetable Scheduler · Carleton Tools</title>
+    <link rel="icon" type="image/png" href="../shared/images/aidanweblogo.png">
+    <link rel="stylesheet" href="../shared/css/theme.css">
+    <link rel="stylesheet" href="css/scheduler.css">
+    <script src="js/main.js" type="module"></script>
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <label class="stack">Term
+                <select id="termSelect"></select>
+            </label>
+            <p id="dataAge" class="muted small"></p>
+
+            <div class="search">
+                <input id="courseSearch" type="search" placeholder="Search courses (e.g. COMP 2402)">
+            </div>
+
+            <fieldset class="options">
+                <label><input type="checkbox" id="optPreferProfessor"> Prefer specific professors</label>
+                <label><input type="checkbox" id="optManual"> Pick sections manually</label>
+                <label><input type="checkbox" id="optExcludeOnline"> Exclude online sections</label>
+                <label><input type="checkbox" id="optExcludeFull"> Hide full sections</label>
+            </fieldset>
+
+            <div id="courseDetails" class="panel">
+                <p class="muted">Search for a course to see its sections.</p>
+            </div>
+
+            <section class="panel">
+                <h3>Courses to schedule</h3>
+                <ul id="courseList" class="item-list"></ul>
+                <h3>Locked sections</h3>
+                <ul id="lockedList" class="item-list"></ul>
+            </section>
+
+            <div class="actions">
+                <button id="findButton" class="btn btn-primary">Find Schedules</button>
+                <button id="plannerImportButton" class="btn">Import from Planner</button>
+                <button id="copyCrnsButton" class="btn" disabled>Copy CRNs</button>
+                <button id="exportButton" class="btn">Export Settings</button>
+                <button id="importButton" class="btn">Import Settings</button>
+                <input type="file" id="importInput" accept=".json,application/json" hidden>
+            </div>
+
+            <section class="panel">
+                <h3>Schedules</h3>
+                <ol id="resultsList" class="results"></ol>
+            </section>
+        </aside>
+
+        <main class="main">
+            <div class="calendar">
+                <div class="calendar-head">
+                    <div id="termLabel" class="term-label"></div>
+                </div>
+                <div class="calendar-body">
+                    <div id="timeLabels" class="time-labels"></div>
+                    <div id="calendarGrid" class="calendar-grid"></div>
+                </div>
+            </div>
+
+            <section class="panel">
+                <h3>No fixed time (online, TBA or weekend)</h3>
+                <div id="unscheduledList" class="unscheduled"></div>
+            </section>
+
+            <section class="panel">
+                <h3>Time preferences</h3>
+                <table class="prefs">
+                    <thead><tr><th>Day</th><th>Classes allowed</th><th>No earlier than</th><th>No later than</th></tr></thead>
+                    <tbody id="prefsBody"></tbody>
+                </table>
+            </section>
+        </main>
+    </div>
+
+    <div id="plannerModal" class="modal" hidden>
+        <div class="modal-content">
+            <h2>Import from your degree plan</h2>
+            <p class="muted small">Unfinished courses from the planner. Courses in this term are ticked if your plan's start year is set.</p>
+            <div id="plannerCourses" class="planner-courses"></div>
+            <div class="modal-actions">
+                <button id="plannerImportConfirm" class="btn btn-primary">Add selected</button>
+                <button class="btn" data-close>Cancel</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
