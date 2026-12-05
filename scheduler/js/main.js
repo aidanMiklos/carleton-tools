@@ -2,11 +2,15 @@ import { renderNav } from '../../shared/js/nav.js';
 import { byId, el, toast } from '../../shared/js/dom.js';
 import { attachAutocomplete } from '../../shared/js/autocomplete.js';
 import { downloadJson, readJsonFile } from '../../shared/js/storage.js';
-import { getTerms, getTermIndex, getCourse, getCatalogEntry, spacedCode, compactCode } from '../../shared/js/data.js';
+import { getTerms, getTermIndex, getCourse, spacedCode, compactCode } from '../../shared/js/data.js';
+import { FILE_NAME } from '../../shared/js/planFile.js';
 import * as Plan from '../../shared/js/plan.js';
 import { courseLink, linkify, prereqBox } from '../../shared/js/courseTips.js';
 import { checkPrereqs } from '../../shared/js/prereqs.js';
-import { state, persist, resetForTerm, exportable, importSettings } from './state.js';
+import {
+    state, persist, setTerm, setProfessor, addStatus, addCourse as addToTerm, removeCourse as removeFromTerm,
+    isLinked, linkedSemester, absorbScratchList,
+} from './state.js';
 import { findSchedules, explainConflicts, isOnline, isFull, DAYS } from './solver.js';
 import { initCalendar, renderCalendar, PALETTE } from './calendar.js';
 
@@ -16,7 +20,8 @@ let results = [];         // [{sections, score}]
 let activeResult = -1;
 let conflictCodes = new Set(); // courses named in the last conflict report
 let clashPreview = [];          // example clashing sections drawn on the calendar
-let saved = [];            // sections of the timetable saved to the plan for this term
+let saved = [];            // sections of the timetable saved in the plan for this term
+let lastSignature = '';    // what the current results were computed from
 const courseCache = new Map();
 
 // ---------- data ----------
@@ -47,23 +52,36 @@ const meetingText = s => (s.meetings.length ? s.meetings.map(m => `${m.day} ${m.
 
 // ---------- course list / locked sections ----------
 
+/** Add a course to this term's list (and so to the plan, when the plan covers the term). */
 async function addCourse(code, { quiet = false } = {}) {
     const course = await loadCourse(code);
     if (!course) {
         if (!quiet) toast(`${spacedCode(code)} isn't offered in ${termName(state.term)}`);
         return false;
     }
-    if (!state.courses.some(c => c.code === course.code)) {
-        state.courses.push({ code: course.code, title: course.title, professor: null });
-        persist();
+    const status = addStatus(course.code);
+    if (status === 'listed') return true;
+    if (status === 'completed') {
+        if (!quiet) toast(`You've already completed ${course.code}`);
+        return false;
     }
+    if (status.moveFrom) {
+        const from = Plan.termName(Plan.termOf(status.moveFrom.year, status.moveFrom.semester));
+        if (quiet || !confirm(`${course.code} is planned for ${from}. Move it to ${termName(state.term)} in your plan?`)) return false;
+    }
+    const problems = addToTerm(course);
+    if (problems.length) {
+        if (!quiet) alert(`Can't put ${course.code} in ${termName(state.term)}:\n\n${problems.join('\n')}`);
+        return false;
+    }
+    if (!quiet && isLinked()) toast(status.moveFrom ? `Moved ${course.code} to ${termName(state.term)} in your plan` : `Added ${course.code} to your plan for ${termName(state.term)}`);
     return true;
 }
 
 function removeCourse(code) {
-    state.courses = state.courses.filter(c => c.code !== code);
-    persist();
-    settingsChanged();
+    if (isLinked() && !confirm(`Remove ${code} from your degree plan (${termName(state.term)})?`)) return;
+    removeFromTerm(code);
+    toast(isLinked() ? `Removed ${code} from your plan` : `Removed ${code}`);
 }
 
 function toggleLock(section) {
@@ -71,7 +89,6 @@ function toggleLock(section) {
     if (index >= 0) state.locked.splice(index, 1);
     else state.locked.push({ crn: section.crn, code: section.code });
     persist();
-    settingsChanged();
 }
 
 async function renderCourseList() {
@@ -82,7 +99,7 @@ async function renderCourseList() {
         if (state.options.preferProfessor && professors.length > 1) {
             picker = el('select', {
                 'aria-label': `Professor for ${entry.code}`,
-                onchange: event => { entry.professor = event.target.value || null; persist(); settingsChanged(); },
+                onchange: event => setProfessor(entry.code, event.target.value || null),
             }, el('option', { value: '' }, 'Any professor'), professors.map(p => el('option', { value: p, selected: p === entry.professor }, p)));
         }
         const check = course?.prereqs ? checkPrereqs(course.prereqs, planCoursesExcept(entry.code), Plan.semesterOf(state.term)) : null;
@@ -92,10 +109,11 @@ async function renderCourseList() {
             check?.verdict === 'missing' ? el('span', { class: 'prereq-warning', title: `Missing prerequisites: ${course.prereqs}` }, '⚠') : null,
             conflictCodes.has(entry.code) ? el('span', { class: 'conflict-flag', title: 'Clashes with another course: see Step 3' }, '⏰') : null,
             picker,
-            el('button', { class: 'remove', title: 'Remove', 'aria-label': `Remove ${entry.code}`, onclick: () => removeCourse(entry.code) }, '×'),
+            el('button', { class: 'remove', title: isLinked() ? 'Remove from your plan' : 'Remove', 'aria-label': `Remove ${entry.code}`, onclick: () => removeCourse(entry.code) }, '×'),
         );
     }));
-    byId('courseList').replaceChildren(...(items.length ? items : [el('li', { class: 'empty' }, 'None yet. Search for a course and add it.')]));
+    byId('courseList').replaceChildren(...(items.length ? items : [el('li', { class: 'empty' },
+        isLinked() ? `Nothing planned for ${termName(state.term)} yet. Search for a course and add it.` : 'None yet. Search for a course and add it.')]));
 
     const locked = await lockedSections();
     byId('lockedList').replaceChildren(...(locked.length ? locked.map(section => el('li', {},
@@ -158,13 +176,12 @@ async function renderDetails() {
             el('button', {
                 class: 'btn btn-primary',
                 onclick: async () => {
-                    await addCourse(course.code);
-                    const entry = state.courses.find(c => c.code === course.code);
-                    if (entry && picker) { entry.professor = picker.value || null; persist(); }
-                    toast(added ? `Updated ${course.code}` : `Added ${course.code}`);
-                    settingsChanged();
+                    if (!(await addCourse(course.code))) return;
+                    if (picker) setProfessor(course.code, picker.value || null);
+                    if (added) toast(`Updated ${course.code}`);
+                    else if (!isLinked()) toast(`Added ${course.code}`);
                 },
-            }, added ? (picker ? 'Update professor' : 'Added ✓') : 'Add to schedule')),
+            }, added ? (picker ? 'Update professor' : 'Added ✓') : isLinked() ? `Add to ${termName(state.term)}` : 'Add to schedule')),
     );
 }
 
@@ -222,6 +239,7 @@ async function find() {
     clashPreview = [];
     results = outcome.schedules;
     activeResult = results.length ? 0 : -1;
+    if (results.length) keepTimetable();
     renderStatus();
 
     if (outcome.unschedulable.length) {
@@ -236,6 +254,7 @@ async function find() {
             onclick: event => {
                 activeResult = i;
                 list.querySelectorAll('li').forEach(li => li.classList.toggle('active', li === event.currentTarget));
+                keepTimetable();
                 renderStatus();
                 drawCalendar();
             },
@@ -290,7 +309,7 @@ function renderOptions() {
     for (const [id, key] of Object.entries(map)) {
         const box = byId(id);
         box.checked = state.options[key];
-        box.onchange = () => { state.options[key] = box.checked; persist(); settingsChanged(); };
+        box.onchange = () => { state.options[key] = box.checked; persist(); };
     }
 }
 
@@ -298,7 +317,7 @@ function renderPrefs() {
     const names = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday' };
     byId('prefsBody').replaceChildren(...DAYS.map(day => {
         const pref = state.timePrefs[day];
-        const change = () => { persist(); row.classList.toggle('disabled', !pref.enabled); settingsChanged(); };
+        const change = () => { row.classList.toggle('disabled', !pref.enabled); persist(); };
         const row = el('tr', { class: pref.enabled ? null : 'disabled' },
             el('td', {}, names[day]),
             el('td', {}, el('input', { type: 'checkbox', checked: pref.enabled, 'aria-label': `Classes on ${names[day]}`, onchange: e => { pref.enabled = e.target.checked; change(); } })),
@@ -321,15 +340,15 @@ function renderTermSelect() {
 
 function changeTerm(code) {
     if (code === state.term) return;
-    if ((state.courses.length || state.locked.length)
-        && !confirm('Switching terms clears your course list and locked sections. Continue?')) {
+    const scratch = !isLinked() && state.courses.length;
+    if ((scratch || state.locked.length)
+        && !confirm(`Switching terms clears ${scratch ? 'this list' : 'your locked sections'}. Continue?`)) {
         byId('termSelect').value = state.term;
         return;
     }
-    resetForTerm(code);
     shownCode = null;
-    renderTermSelect();
-    settingsChanged();
+    setTerm(code);
+    absorbScratchList();
 }
 
 // ---------- the degree plan (shared with the planner through localStorage) ----------
@@ -338,109 +357,78 @@ const planEntry = code => Plan.findCourse(compactCode(code));
 const planCoursesExcept = code => Plan.getCourses().filter(c => c.code !== compactCode(code));
 const calendarPage = code => `https://calendar.carleton.ca/search/?P=${encodeURIComponent(spacedCode(code))}`;
 
-/** "In your plan: Winter 2027" or an "Add to my plan" button, under a course's title. */
+/** Where a course sits in the plan, under its title in the details panel. */
 function planNote(course) {
     const entry = planEntry(course.code);
+    const here = linkedSemester();
     if (entry) {
         const term = Plan.termOf(entry.year, entry.semester);
+        const elsewhere = here && !(entry.year === here.year && entry.semester === here.semester);
         return el('p', { class: 'plan-note' }, '🎓 In your plan: ', term ? Plan.termName(term) : `Year ${entry.year} ${entry.semester}`,
-            entry.completed ? ' (completed)' : '');
+            entry.completed ? ' (completed)' : elsewhere ? ` · adding it here moves it to ${termName(state.term)}` : '');
     }
-    const where = Plan.semesterOf(state.term);
-    if (!where) return null;
-    return el('p', { class: 'plan-note' }, el('button', { class: 'link-button', onclick: () => addToPlan([course]) },
-        `+ Add to my plan (${termName(state.term)})`));
+    return here ? el('p', { class: 'plan-note muted' }, `Adding it puts it in your plan for ${termName(state.term)}.`) : null;
 }
 
-/** Put courses in the plan in this term's semester, with names and credits from the data. */
-async function addToPlan(courses) {
-    const where = Plan.semesterOf(state.term);
-    if (!where) return;
-    const fresh = courses.filter(c => !planEntry(c.code));
-    const entries = await Promise.all(fresh.map(async c => {
-        const catalog = await getCatalogEntry(c.code);
-        return {
-            code: compactCode(c.code), name: c.title || catalog?.title || '', prereqs: [],
-            credits: c.credits || catalog?.credits || 0.5, category: 'program', grade: 'N/A',
-            year: where.year, semester: where.semester, majorCGPA: true, completed: false,
-        };
-    }));
-    if (!entries.length) return;
-    Plan.update(plan => plan.courses.push(...entries));
-    toast(`Added ${entries.map(e => e.code).join(', ')} to your plan for ${termName(state.term)}`);
-}
-
+/** Whether this term's list is the plan's, and how to make it so. */
 function renderPlanBox() {
     const box = byId('planBox');
     const plan = Plan.getPlan();
-    if (!plan.courses.length && !plan.startYear) {
-        box.replaceChildren(el('p', { class: 'help' }, 'Tip: plan your degree in the ', el('a', { href: '../planner/' }, 'Degree Planner'),
-            ' and your courses for each term show up here.'));
+    const here = linkedSemester();
+    if (here) {
+        box.className = 'plan-box linked';
+        box.replaceChildren(el('p', { class: 'help' },
+            el('b', {}, '🔗 Synced with your degree plan'), ` (${termName(state.term)} is Year ${here.year} ${here.semester}). `,
+            'Courses you add or remove here change your plan, and the timetable you pick is saved to it. ',
+            el('a', { href: '../planner/' }, 'Open the planner »')));
         return;
     }
-    if (!plan.startYear) {
-        box.replaceChildren(el('p', { class: 'help' }, 'Set your start year in the ', el('a', { href: '../planner/#settings' }, 'Degree Planner settings'),
-            ` to see the courses you planned for ${termName(state.term)}.`));
-        return;
-    }
-    const todo = Plan.coursesInTerm(state.term).filter(c => !c.completed);
-    if (!todo.length) {
-        box.replaceChildren(el('p', { class: 'help' }, `No courses planned for ${termName(state.term)}. `,
-            el('a', { href: '../planner/' }, 'Plan some →')));
-        return;
-    }
-    const added = new Set(state.courses.map(c => compactCode(c.code)));
-    const missing = todo.filter(c => !added.has(c.code));
-    box.replaceChildren(
-        el('div', { class: 'plan-box-head' }, el('b', {}, `🎓 Planned for ${termName(state.term)}`),
-            missing.length ? el('button', { class: 'btn small-btn', onclick: () => addCodes(missing.map(c => c.code)) }, 'Add all') : el('span', { class: 'small ok' }, 'All added ✓')),
-        el('div', { class: 'plan-chips' }, todo.map(c => el('button', {
-            class: `plan-chip${added.has(c.code) ? ' added' : ''}`,
-            dataset: { course: spacedCode(c.code), tipNote: added.has(c.code) ? 'Already in your list' : 'Click to add it to your list' },
-            onclick: () => (added.has(c.code) ? null : addCodes([c.code])),
-        }, added.has(c.code) ? '✓ ' : '+ ', spacedCode(c.code)))),
-    );
+    box.className = 'plan-box';
+    box.replaceChildren(el('p', { class: 'help' }, ...(plan.startYear
+        ? [`${termName(state.term)} is before you started, so this list isn't part of your plan.`]
+        : ['Not linked to a degree plan. ', el('a', { href: '../planner/#settings' }, 'Set the year you started'),
+            ' and each term\'s courses come straight from your plan.'])));
 }
 
 async function loadSaved() {
     const timetable = Plan.getTimetable(state.term);
     if (!timetable) { saved = []; return; }
-    const sections = await Promise.all(timetable.sections.map(async ({ code, crn }) =>
-        (await loadCourse(code))?.sections.find(s => s.crn === crn)));
+    const listed = new Set(state.courses.map(c => c.code));
+    const sections = await Promise.all(timetable.sections.filter(s => listed.has(spacedCode(s.code)))
+        .map(async ({ code, crn }) => (await loadCourse(code))?.sections.find(s => s.crn === crn)));
     saved = sections.filter(Boolean);
 }
 
 const currentSections = () => (activeResult >= 0 ? results[activeResult].sections : saved);
 
-async function saveToPlan() {
+/** The timetable on screen is the one in the plan: picking one saves it. */
+function keepTimetable() {
     const sections = currentSections();
     if (!sections.length) return;
-    const where = Plan.semesterOf(state.term);
-    const codes = [...new Set(sections.map(s => s.code))];
-    const notInPlan = codes.filter(code => !planEntry(code));
-    if (where && notInPlan.length && confirm(`${notInPlan.join(', ')} ${notInPlan.length === 1 ? "isn't" : "aren't"} in your degree plan. Add ${notInPlan.length === 1 ? 'it' : 'them'} to ${termName(state.term)}?`)) {
-        await addToPlan(await Promise.all(notInPlan.map(loadCourse)));
-    }
-    Plan.saveTimetable(state.term, sections);
     saved = sections;
-    toast(`Timetable saved to your plan for ${termName(state.term)}`);
-    renderStatus();
+    Plan.saveTimetable(state.term, sections);
 }
 
 function renderStatus() {
-    const timetable = Plan.getTimetable(state.term);
-    const showingSaved = activeResult < 0 && saved.length;
-    byId('saveToPlanButton').disabled = !currentSections().length || showingSaved;
-    byId('copyCrnsButton').disabled = !currentSections().length;
-    byId('resultStatus').textContent = showingSaved
-        ? `Showing the timetable saved in your plan (${new Date(timetable.savedAt).toLocaleDateString()}).`
-        : timetable ? 'You have a saved timetable for this term; saving replaces it.' : '';
+    const sections = currentSections();
+    byId('copyCrnsButton').disabled = !sections.length;
+    const covered = new Set(saved.map(s => s.code));
+    const missing = state.courses.map(c => c.code).filter(code => !covered.has(code));
+    const status = byId('resultStatus');
+    status.className = 'small';
+    if (!saved.length) {
+        status.textContent = state.courses.length ? 'No timetable picked for this term yet.' : '';
+    } else if (missing.length) {
+        status.textContent = `⚠ Your saved timetable has no section for ${missing.join(', ')}. Press Find Schedules.`;
+        status.className = 'small warn-text';
+    } else {
+        status.textContent = isLinked() ? '✔ This timetable is saved in your plan.' : '✔ Saved.';
+    }
 }
 
 async function addCodes(codes) {
     const missing = [];
     for (const code of codes) if (!(await addCourse(code, { quiet: true }))) missing.push(spacedCode(code));
-    settingsChanged();
     const added = codes.length - missing.length;
     toast(`Added ${added} course${added === 1 ? '' : 's'}` + (missing.length ? `; not offered in ${termName(state.term)}: ${missing.join(', ')}` : ''));
 }
@@ -456,13 +444,15 @@ async function init() {
         byId('courseDetails').replaceChildren(el('p', { class: 'muted' }, 'No timetable data has been published yet.'));
         return;
     }
-    if (!terms.some(t => t.code === state.term)) resetForTerm(terms[0].code);
+    if (!terms.some(t => t.code === state.term)) setTerm(pickDefaultTerm());
 
     // Courses handed over from the planner: ?term=202710&courses=COMP2402,COMP2804
     const params = new URLSearchParams(location.search);
     const handoff = params.get('courses')?.split(',').map(compactCode).filter(Boolean) ?? [];
     const handoffTerm = params.get('term');
-    if (handoffTerm && terms.some(t => t.code === handoffTerm) && handoffTerm !== state.term) resetForTerm(handoffTerm);
+    if (handoffTerm && terms.some(t => t.code === handoffTerm) && handoffTerm !== state.term) setTerm(handoffTerm);
+    const absorbed = absorbScratchList();
+    if (absorbed.length) toast(`Moved ${absorbed.join(', ')} from your old scheduler list into your plan`);
 
     renderTermSelect();
     renderOptions();
@@ -470,19 +460,21 @@ async function init() {
     byId('termSelect').addEventListener('change', event => changeTerm(event.target.value));
     byId('findButton').addEventListener('click', find);
     byId('copyCrnsButton').addEventListener('click', copyCrns);
-    byId('saveToPlanButton').addEventListener('click', saveToPlan);
-    Plan.subscribe(() => { renderPlanBox(); renderDetails(); renderStatus(); });
-    byId('exportButton').addEventListener('click', () => downloadJson(`scheduler-${state.term}.json`, exportable()));
+    Plan.subscribe(onPlanChange);
+    byId('exportButton').addEventListener('click', () => { downloadJson(FILE_NAME, Plan.exportFile()); toast('Plan exported'); });
     byId('importButton').addEventListener('click', () => byId('importInput').click());
     byId('importInput').addEventListener('change', async event => {
         const file = event.target.files[0];
         event.target.value = '';
         if (!file) return;
         try {
-            importSettings(await readJsonFile(file));
-            if (!terms.some(t => t.code === state.term)) resetForTerm(terms[0].code);
-            renderTermSelect(); renderOptions(); renderPrefs(); settingsChanged();
-            toast('Settings imported');
+            const data = await readJsonFile(file);
+            const replacing = data?.app !== 'carleton-tools/scheduler' && !Plan.isEmpty();
+            if (replacing && !confirm('Importing replaces your whole plan (courses, degree, timetables and these settings). Continue?')) return;
+            const kind = Plan.importFile(data);
+            if (!terms.some(t => t.code === state.term)) setTerm(pickDefaultTerm());
+            absorbScratchList();
+            toast(kind === 'plan' ? `Imported your plan (${Plan.getCourses().length} courses)` : 'Imported scheduler settings');
         } catch (error) {
             toast(`Couldn't import: ${error.message}`);
         }
@@ -499,11 +491,33 @@ async function init() {
     }, { delay: 150, onPick: code => { shownCode = code; renderDetails(); } });
 
     if (handoffTerm) history.replaceState(null, '', location.pathname);
-    if (handoff.length) {
-        await addCodes(handoff);
-    } else {
-        settingsChanged();
+    if (handoff.length) await addCodes(handoff);
+    lastSignature = signature();
+    settingsChanged();
+}
+
+/** The term to open with: the next term with data that has courses planned, else the newest. */
+function pickDefaultTerm() {
+    const upcoming = terms.map(t => t.code).filter(code => code >= Plan.currentTermCode()).sort();
+    return upcoming.find(code => Plan.coursesInTerm(code).some(c => !c.completed)) ?? terms[0].code;
+}
+
+/** What results depend on. When a plan change (here or in the planner) touches any of it, start over. */
+const signature = () => JSON.stringify([state.term, state.courses, state.locked, state.options, state.timePrefs]);
+
+function onPlanChange() {
+    if (!terms.length) return;
+    const now = signature();
+    if (now === lastSignature) {   // e.g. only the saved timetable changed: nothing to recompute
+        renderPlanBox();
+        renderStatus();
+        return;
     }
+    lastSignature = now;
+    renderTermSelect();
+    renderOptions();
+    renderPrefs();
+    settingsChanged();
 }
 
 init();

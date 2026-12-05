@@ -1,7 +1,7 @@
 // The course dialog's form, and importing plan files.
 import { byId } from '../../shared/js/dom.js';
 import { compactCode } from '../../shared/js/data.js';
-import { CATEGORIES, DEFAULT_REQUIREMENTS, GRADES, SEMESTERS, YEARS } from '../../shared/js/constants.js';
+import { CATEGORIES, GRADES, SEMESTERS, YEARS } from '../../shared/js/constants.js';
 import { termOf, termName } from '../../shared/js/plan.js';
 
 export const parsePrereqs = text => [...new Set(text.split(',').map(compactCode).filter(Boolean))];
@@ -75,39 +75,4 @@ export function missingFields(course) {
     return missing;
 }
 
-/** Accepts files exported by this planner, including the pre-hub format. */
-export function planFromFile(data) {
-    if (!data || !Array.isArray(data.courses)) throw new Error('This file has no "courses" list.');
-    const seen = new Set();
-    const courses = data.courses.map((raw, i) => {
-        const code = compactCode(raw.code ?? '');
-        if (!code) throw new Error(`Course #${i + 1} has no code.`);
-        if (seen.has(code)) throw new Error(`${code} appears twice.`);
-        seen.add(code);
-        return {
-            code,
-            name: String(raw.name || 'Unnamed Course'),
-            prereqs: Array.isArray(raw.prereqs) ? raw.prereqs.map(compactCode).filter(Boolean) : [],
-            credits: Number(raw.credits) > 0 ? Number(raw.credits) : 0.5,
-            category: raw.category in CATEGORIES ? raw.category : 'free',
-            grade: GRADES.includes(raw.grade) ? raw.grade : 'N/A',
-            year: YEARS.includes(String(raw.year)) ? String(raw.year) : '1',
-            semester: SEMESTERS.includes(raw.semester) ? raw.semester : 'Fall',
-            majorCGPA: typeof raw.majorCGPA === 'boolean' ? raw.majorCGPA : true,
-            completed: Boolean(raw.completed),
-        };
-    });
-    const requirements = { ...DEFAULT_REQUIREMENTS };
-    for (const key of Object.keys(requirements)) {
-        const value = parseFloat(data.requirements?.[key]);
-        if (value >= 0) requirements[key] = value;
-    }
-    const startYear = parseInt(data.startYear, 10);
-    return {
-        courses,
-        requirements,
-        startYear: startYear > 1900 ? startYear : null,
-        degreeId: typeof data.degreeId === 'string' ? data.degreeId : null,
-        timetables: data.timetables && typeof data.timetables === 'object' ? data.timetables : {},
-    };
-}
+export { planFromFile } from '../../shared/js/planFile.js';

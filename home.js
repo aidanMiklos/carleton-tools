@@ -108,7 +108,7 @@ async function termBox(plan, terms) {
     const courseList = el('ul', { class: 'term-courses' }, todo.map(c => el('li', {}, courseLink(c.code), ' ', el('small', {}, c.name))));
     if (!timetable) {
         body.replaceChildren(courseList, el('p', { class: 'small muted' }, 'No timetable saved for this term yet.'),
-            el('div', { class: 'actions' }, el('a', { class: 'btn btn-primary', href: `scheduler/?term=${term}&courses=${todo.map(c => c.code).join(',')}` }, '📅 Build my timetable »')));
+            el('div', { class: 'actions' }, el('a', { class: 'btn btn-primary', href: `scheduler/?term=${term}` }, '📅 Build my timetable »')));
         return;
     }
     const sections = (await Promise.all(timetable.sections.map(async s => {

@@ -113,3 +113,6 @@
 .conflict-head { font-weight: bold; color: var(--red-dark); }
 .conflict-flag { cursor: help; }
 .item-list li:has(.conflict-flag) { background: var(--red-soft); }
+
+.plan-box.linked { background: #eef7ee; border-color: #9ccc9f; }
+.warn-text { color: #a25f00; font-weight: bold; }

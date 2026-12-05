@@ -5,6 +5,7 @@ import { downloadJson, readJsonFile, load, save } from '../../shared/js/storage.
 import { compactCode, getCatalogEntry, getTerms, searchCourses, spacedCode } from '../../shared/js/data.js';
 import { getDegree, getDegreeIndex, searchDegrees, evaluate } from '../../shared/js/degrees.js';
 import * as Plan from '../../shared/js/plan.js';
+import { FILE_NAME } from '../../shared/js/planFile.js';
 import { prereqBox } from '../../shared/js/courseTips.js';
 import { CATEGORIES } from '../../shared/js/constants.js';
 import { placementProblems } from './validation.js';
@@ -67,7 +68,7 @@ const semesterHandlers = {
         if (offeredTerms.has(term) && todo.length) {
             action = Plan.getTimetable(term)
                 ? { href: `../scheduler/?term=${term}`, text: '📅 View timetable', title: 'Open your saved timetable for this term' }
-                : { href: `../scheduler/?term=${term}&courses=${todo.map(c => c.code).join(',')}`, text: '📅 Build timetable →', title: 'Find conflict-free sections for these courses' };
+                : { href: `../scheduler/?term=${term}`, text: '📅 Build timetable →', title: 'Find conflict-free sections for these courses' };
         }
         return { label: Plan.termName(term), now: term === Plan.currentTermCode(), action };
     },
@@ -232,9 +233,8 @@ function confirmReplace(what) {
 }
 
 function exportPlan() {
-    const { courses, requirements, startYear, degreeId, timetables } = Plan.getPlan();
-    downloadJson('course-plan.json', { app: 'carleton-tools/plan', courses, requirements, startYear, degreeId, timetables });
-    toast('Plan exported');
+    downloadJson(FILE_NAME, Plan.exportFile());
+    toast('Plan exported (courses, degree, timetables and scheduler settings)');
 }
 
 async function importPlan(event) {
@@ -242,10 +242,11 @@ async function importPlan(event) {
     event.target.value = '';
     if (!file) return;
     try {
-        const plan = planFromFile(await readJsonFile(file));
-        if (!confirmReplace('Importing')) return;
-        Plan.replacePlan(plan);
-        toast(`Imported ${plan.courses.length} courses`);
+        const data = await readJsonFile(file);
+        planFromFile(data);   // throws on a file that isn't ours, before asking anything
+        if (data?.app !== 'carleton-tools/scheduler' && !confirmReplace('Importing')) return;
+        const kind = Plan.importFile(data);
+        toast(kind === 'plan' ? `Imported ${Plan.getCourses().length} courses` : 'Imported scheduler settings into your plan');
     } catch (error) {
         showMessage(`Couldn't import ${file.name}:`, error.message);
     }

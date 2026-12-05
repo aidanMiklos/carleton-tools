@@ -1,9 +1,10 @@
-// The student's plan, shared by every tool: courses, degree settings, and the
-// timetable picked for each term. Saved to localStorage on every change; other
+// The student's plan, shared by every tool: courses, degree settings, the
+// timetable picked for each term, and the scheduler's settings. Saved to localStorage on every change; other
 // open tabs pick the change up through the storage event.
 import { load, save, remove, storageKey } from './storage.js';
 import { DEFAULT_REQUIREMENTS } from './constants.js';
-import { termCodeFor } from './data.js';
+import { termCodeFor, compactCode } from './data.js';
+import { defaultScheduler, schedulerFrom, planFromFile, exportData } from './planFile.js';
 
 const STORAGE_KEY = 'planner:v1';
 
@@ -13,9 +14,17 @@ const emptyPlan = () => ({
     startYear: null,
     degreeId: null,      // id from data/programs/index.json
     timetables: {},      // term code -> {savedAt, sections: [{code, section, crn}]}
+    scheduler: defaultScheduler(),
 });
 
-let plan = { ...emptyPlan(), ...load(STORAGE_KEY, {}) };
+/** A stored plan, with the scheduler's settings (moved in from their old separate key once). */
+function fromStorage() {
+    const raw = load(STORAGE_KEY, {});
+    const scheduler = raw.scheduler ? schedulerFrom(raw.scheduler) : schedulerFrom(load('scheduler:v1', null));
+    return { ...emptyPlan(), ...raw, scheduler };
+}
+
+let plan = fromStorage();
 const listeners = new Set();
 
 export const getPlan = () => plan;
@@ -42,12 +51,28 @@ export function replacePlan(next) {
 
 export function clearPlan() {
     remove(STORAGE_KEY);
+    remove('scheduler:v1');
     replacePlan(emptyPlan());
+}
+
+// ---------- the shared file: both tools' Export and Import ----------
+
+export const exportFile = () => exportData(plan);
+
+/** Load a file from either tool. Returns 'plan' or 'scheduler' (an old scheduler-only file). */
+export function importFile(data) {
+    const parsed = planFromFile(data);
+    if (parsed.schedulerOnly) {
+        update(p => { p.scheduler = parsed.schedulerOnly; });
+        return 'scheduler';
+    }
+    replacePlan(parsed);
+    return 'plan';
 }
 
 window.addEventListener('storage', event => {
     if (event.key !== storageKey(STORAGE_KEY)) return;
-    plan = { ...emptyPlan(), ...load(STORAGE_KEY, {}) };
+    plan = fromStorage();
     notify();
 });
 
@@ -82,7 +107,15 @@ export function currentTermCode(date = new Date()) {
     return `${y}30`;
 }
 
-export const getTimetable = term => plan.timetables?.[term] ?? null;
+/** The timetable picked for a term, without sections of courses no longer planned for it. */
+export function getTimetable(term) {
+    const timetable = plan.timetables?.[term];
+    if (!timetable) return null;
+    if (!semesterOf(term)) return timetable;
+    const planned = new Set(coursesInTerm(term).map(c => c.code));
+    const sections = timetable.sections.filter(s => planned.has(compactCode(s.code)));
+    return sections.length ? { ...timetable, sections } : null;
+}
 
 export function saveTimetable(term, sections) {
     update(p => {

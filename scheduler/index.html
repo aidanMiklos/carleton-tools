@@ -52,8 +52,8 @@
             </section>
 
             <div class="toolbar side-toolbar">
-                <button id="exportButton" class="btn">💾 Export</button>
-                <button id="importButton" class="btn">📂 Import</button>
+                <button id="exportButton" class="btn" title="Saves your whole plan, including these settings: the same file as the planner's Export">💾 Export plan</button>
+                <button id="importButton" class="btn" title="Loads a file exported from the planner or the scheduler">📂 Import plan</button>
                 <input type="file" id="importInput" accept=".json,application/json" hidden>
             </div>
         </aside>
@@ -63,7 +63,6 @@
                 <h2 class="titlebar">Step 3: Choose a timetable</h2>
                 <div class="window-body">
                     <div class="toolbar result-actions">
-                        <button id="saveToPlanButton" class="btn btn-primary" disabled>✔ Save to My Plan</button>
                         <button id="copyCrnsButton" class="btn" disabled>📋 Copy CRNs</button>
                         <span id="resultStatus" class="small muted"></span>
                     </div>

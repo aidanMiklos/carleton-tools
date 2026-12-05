@@ -11,8 +11,11 @@ Free planning tools for Carleton University students, live at
   conflict-free timetables that respect your days and hours.
 
 Both tools share one plan (`shared/js/plan.js`), saved to `localStorage`; there is no server
-or account. The scheduler lists the courses you planned for a term, and "Save to My Plan"
-stores the chosen sections back in the plan, where the planner and home page show them.
+or account. For any term the plan covers, the scheduler's course list *is* the plan's courses
+for that semester: adding or removing a course in either tool changes both. The timetable you
+pick is saved into the plan, where the planner and home page show it. Both tools' Export and
+Import use the same file (`shared/js/planFile.js`): courses, degree, timetables and the
+scheduler's settings. Older planner and scheduler exports still import.
 
 ## Layout
 
