@@ -95,6 +95,10 @@
 .req-group { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 10px; padding: 6px 8px; border-top: 1px solid var(--grey-2); }
 .req-group:nth-child(odd) { background: #fafaf8; }
 .req-label { display: grid; grid-template-columns: 16px 1fr auto; gap: 4px; align-items: baseline; }
+.req-group.sub { padding-left: 28px; }
+.req-group.heading .req-label { font-weight: bold; }
+.req-group.note { color: var(--muted); }
+.status-icon.note { color: #1f5fbf; }
 .req-credits { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .status-icon { font-weight: bold; text-align: center; }
 .status-icon.done { color: var(--ok); }

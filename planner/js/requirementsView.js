@@ -4,8 +4,8 @@ import { el } from '../../shared/js/dom.js';
 import { compactCode } from '../../shared/js/data.js';
 
 const fmt = n => (Math.round(n * 10) / 10).toFixed(1);
-const ICON = { done: '✔', planned: '◐', partial: '◔', missing: '○' };
-const STATUS_TEXT = { done: 'Done', planned: 'Planned', partial: 'Partly covered', missing: 'Not started' };
+const ICON = { done: '✔', planned: '◐', partial: '◔', missing: '○', note: 'ℹ' };
+const STATUS_TEXT = { done: 'Done', planned: 'Planned', partial: 'Partly covered', missing: 'Not started', note: 'Note' };
 
 /**
  * handlers: {onChoose(), onOpen(code), onAdd(code, title, credits)}
@@ -54,7 +54,7 @@ function chipSample(kind, text) {
 }
 
 function sectionBlock(section, handlers) {
-    const required = section.credits ?? section.groups.reduce((n, g) => n + g.required, 0);
+    const required = section.credits ?? section.groups.filter(g => !g.heading).reduce((n, g) => n + g.required, 0);
     const donePct = required ? Math.min(100, (section.done / required) * 100) : 0;
     const plannedPct = required ? Math.min(100 - donePct, (section.planned / required) * 100) : 0;
     return el('div', { class: 'req-section' },
@@ -70,13 +70,14 @@ function sectionBlock(section, handlers) {
 
 function groupRow(group, handlers) {
     const courseOptions = group.options.filter(o => o.type === 'course');
-    const texts = group.options.filter(o => o.type === 'text');
+    const texts = group.options.filter(o => o.type === 'text' && !o.connector);
     const label = group.label ?? (courseOptions.length === 1 && !texts.length ? 'Required course' : '');
-    return el('div', { class: `req-group ${group.status}` },
+    const classes = ['req-group', group.status, group.sub && 'sub', group.heading && 'heading'].filter(Boolean).join(' ');
+    return el('div', { class: classes },
         el('div', { class: 'req-label' },
             el('span', { class: `status-icon ${group.status}`, title: STATUS_TEXT[group.status] }, ICON[group.status]),
             el('span', {}, label.replace(/^\d+\.\s*/, '') || texts.map(t => t.text).join(' ')),
-            el('span', { class: 'req-credits' }, `${fmt(group.done + group.planned)} / ${fmt(group.required)}`),
+            group.status === 'note' ? el('span') : el('span', { class: 'req-credits' }, `${fmt(group.done + group.planned)} / ${fmt(group.required)}`),
         ),
         el('div', { class: 'chips' },
             courseOptions.map(option => optionChip(option, handlers)),

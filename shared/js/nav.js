@@ -19,7 +19,7 @@ export function renderNav(active) {
     const site = el('div', { class: 'site' },
         el('header', {},
             el('div', { class: 'masthead' },
-                el('span', { class: 'logo', 'aria-hidden': 'true' }, 'CT'),
+                el('img', { class: 'logo', src: new URL('shared/images/icon.svg', ROOT).href, alt: '', width: 40, height: 40 }),
                 el('div', {},
                     el('a', { class: 'brand', href: ROOT.href }, 'Carleton Tools'),
                     el('span', { class: 'tagline' }, 'Planning tools for Carleton University students'),

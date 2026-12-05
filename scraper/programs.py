@@ -43,6 +43,8 @@ CODE_RE = re.compile(r"\b([A-Z]{3,4})\s?(\d{4}[A-Z]?)\b")
 CREDITS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*credits?\b", re.I)
 SECTION_RE = re.compile(r"^[A-Z]\.\s")          # "A. Credits Included in the Major CGPA"
 GROUP_RE = re.compile(r"^\d+\.\s")              # "1. 2.5 credits in:"
+SUBGROUP_RE = re.compile(r"^[a-z]\.\s")          # "a. 1.0 credit in: Foundations"
+CONNECTOR_RE = re.compile(r"^(or|and)\b|^[a-z]")  # "or", "and one from:" styled as headers
 DEGREE_RE = re.compile(r"\(\s*\d+(?:\.\d+)?\s*credits?\s*\)", re.I)  # "... (20.0 credits)"
 
 
@@ -82,7 +84,7 @@ def program_links(index_html):
         url = urljoin(INDEX_URL, a["href"].split("#")[0])
         match = re.search(r"/undergrad/undergradprograms/([^/]+)/?$", url)
         name = clean(a.get_text())
-        if match and name:
+        if match and name and "." not in match.group(1):
             links.setdefault(match.group(1), (name, url))
     return links
 
@@ -102,11 +104,13 @@ def course_from_row(row):
             title = clean(cell.get_text())
             break
     hours = row.find("td", class_="hourscol")
+    bracket = re.search(r"\[(\d+(?:\.\d+)?)\]", code_cell.get_text())   # "COMP 1405 [0.5]"
     return {
         "type": "course",
         "code": f"{match.group(1)} {match.group(2)}",
         "title": title,
-        "credits": to_credits(hours.get_text()) if hours else None,
+        "credits": float(bracket.group(1)) if bracket else None,
+        "lineCredits": to_credits(hours.get_text()) if hours else None,
     }
 
 
@@ -134,6 +138,7 @@ class Degree:
         self.credits = to_credits(DEGREE_RE.search(name).group(0)) if DEGREE_RE.search(name) else None
         self.sections = []
         self.group = None
+        self.parent = None
         self.last_course = None
 
     def section(self, title=""):
@@ -146,15 +151,25 @@ class Degree:
             self.section()
         return self.sections[-1]["groups"]
 
-    def add_group(self, label, credits):
+    def add_group(self, label, credits, sub=False):
         groups = self.current_groups()
-        self.group = {"label": label, "credits": credits, "options": []}
-        groups.append(self.group)
+        group = {"label": label, "credits": credits, "options": []}
+        if re.search(r"sufficient credits", label, re.I):
+            group["credits"], group["remainder"] = None, True   # "...to make 20.0 credits"
+        if sub and self.parent is not None:
+            group["sub"] = True
+            if not any(o["type"] == "course" for o in self.parent["options"]):
+                self.parent["heading"] = True                  # its credits are the sub-lines' total
+        else:
+            self.parent = group
+        groups.append(group)
+        self.group = group
         self.last_course = None
 
-    def add_course(self, course, in_group):
+    def add_course(self, course, in_group, line_credits=None):
         if not in_group or self.group is None:
-            self.current_groups().append({"label": None, "credits": course["credits"], "options": [course]})
+            credits = line_credits if line_credits is not None else course["credits"]
+            self.current_groups().append({"label": None, "credits": credits, "options": [course]})
             self.group = None
         else:
             self.group["options"].append(course)
@@ -203,7 +218,22 @@ def parse_program(html, program, slug, url):
             if row.find_parent("table") is not node or row.find("th"):
                 continue
             kind = row_kind(row)
-            text = clean(row.get_text(" "))
+            comment = row.find(class_="courselistcomment")
+            text = clean((comment or row).get_text(" "))
+            if kind == "header" and GROUP_RE.match(text) and degree:
+                # Carleton styles numbered lines ("1. 6.5 credits in:") as area headers too.
+                hours = row.find("td", class_="hourscol")
+                credits = to_credits(hours.get_text()) if hours else None
+                degree.add_group(text, credits if credits is not None else to_credits(text))
+                continue
+            if kind == "header" and degree and degree.group is not None and CONNECTOR_RE.match(text) and not SUBGROUP_RE.match(text):
+                degree.group["options"].append({"type": "text", "text": text, "credits": None, "connector": True})
+                continue
+            if kind == "header" and SUBGROUP_RE.match(text) and degree:
+                hours = row.find("td", class_="hourscol")
+                credits = to_credits(hours.get_text()) if hours else None
+                degree.add_group(text, credits if credits is not None else to_credits(text), sub=True)
+                continue
             if kind == "header":
                 if DEGREE_RE.search(text) and not SECTION_RE.match(text):
                     degree = Degree(text, program, slug, url)
@@ -217,11 +247,13 @@ def parse_program(html, program, slug, url):
             if kind in ("course",):
                 course = course_from_row(row)
                 if course:
-                    in_group = degree.group is not None and (course["credits"] is None or is_indented(row))
-                    degree.add_course(course, in_group)
+                    line = course.pop("lineCredits")
+                    in_group = degree.group is not None and (line is None or is_indented(row))
+                    degree.add_course(course, in_group, line)
             elif kind in ("or", "and") and degree.last_course:
                 course = course_from_row(row)
                 if course:
+                    course.pop("lineCredits")
                     degree.last_course.setdefault(kind, []).append(course)
             elif kind == "comment":
                 hours = row.find("td", class_="hourscol")
@@ -229,8 +261,8 @@ def parse_program(html, program, slug, url):
                 body = clean((row.find(class_="courselistcomment") or row).get_text(" "))
                 if not body or body.lower().startswith("total credits"):
                     continue
-                if GROUP_RE.match(body):
-                    degree.add_group(body, credits if credits is not None else to_credits(body))
+                if GROUP_RE.match(body) or SUBGROUP_RE.match(body):
+                    degree.add_group(body, credits if credits is not None else to_credits(body), sub=bool(SUBGROUP_RE.match(body)))
                 elif degree.group is not None and credits is None:
                     degree.group["options"].append({"type": "text", "text": body, "credits": None})
                 else:

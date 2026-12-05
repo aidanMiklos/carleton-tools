@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff6b6f"/>
+      <stop offset=".5" stop-color="#e91c24"/>
+      <stop offset="1" stop-color="#9e0f15"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e2e2e2"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="url(#bg)" stroke="#6e0a0e" stroke-width="2"/>
+  <path d="M4 14 a10 10 0 0 1 10 -10 h36 a10 10 0 0 1 10 10 v12 c-14 5 -42 5 -56 0 z" fill="url(#gloss)"/>
+  <!-- graduation cap -->
+  <path d="M19 33 v9 c0 4 26 4 26 0 v-9 l-13 6 z" fill="url(#cap)" stroke="#5a0a0d" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M32 15 L57 26 L32 37 L7 26 Z" fill="url(#cap)" stroke="#5a0a0d" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M32 26 L49 30 V44" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round"/>
+  <path d="M46.5 43 h5 l-1 7 h-3 z" fill="#1a1a1a"/>
+  <circle cx="32" cy="26" r="2.2" fill="#1a1a1a"/>
+</svg>
