@@ -192,3 +192,40 @@ label { cursor: pointer; }
     .tabs a { padding: 0 9px; }
     .page { padding: 10px; }
 }
+
+/* ---------- course codes: hover popup + calendar links (shared/js/courseTips.js) ---------- */
+
+a.course-code { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+a.course-code:hover { color: var(--red); text-decoration-style: solid; }
+[data-course] { cursor: help; }
+a[data-course], button[data-course] { cursor: pointer; }
+#courseTip { position: absolute; z-index: 10000; max-width: 300px; padding: 4px 7px; font: 11px/1.35 var(--font);
+    background: #ffffe1; color: #000; border: 1px solid #000; box-shadow: 2px 2px 3px rgba(0,0,0,.3); }
+#courseTip b { color: var(--red-dark); }
+#courseTip .tip-line, #courseTip .tip-note { display: block; margin-top: 2px; }
+#courseTip .tip-note { font-style: italic; }
+#courseTip .tip-muted { color: #666; }
+#courseTip a { color: var(--link); }
+
+/* prerequisite check box */
+.prereq-box { margin: 6px 0 8px; padding: 5px 8px; font-size: 11px; background: #fff; border: 1px solid var(--grey-3); border-left-width: 4px; }
+.prereq-box p { margin: 0 0 3px; }
+.prereq-box p:last-child { margin-bottom: 0; }
+.prereq-box.done { border-left-color: var(--ok); }
+.prereq-box.progress { border-left-color: #c77700; }
+.prereq-box.unknown { border-left-color: #1f5fbf; }
+.prereq-box.missing { border-left-color: var(--red); background: var(--red-soft); }
+.prereq-box.none { color: var(--muted); border-left-color: var(--grey-3); }
+.prereq-box .verdict { font-weight: bold; }
+.prereq-box.done .verdict-icon { color: var(--ok); }
+.prereq-box.progress .verdict-icon { color: #c77700; }
+.prereq-box.unknown .verdict-icon { color: #1f5fbf; }
+.prereq-box.missing .verdict-icon { color: var(--red); }
+.prereq-box .prereq-extra { color: var(--muted); }
+a.pre-done { color: var(--ok); font-weight: bold; text-decoration-color: var(--ok); }
+a.pre-done::before { content: '✔'; font-size: 9px; margin-right: 1px; }
+a.pre-progress { color: #a25f00; font-weight: bold; }
+a.pre-progress::before { content: '◐'; font-size: 9px; margin-right: 1px; }
+a.pre-missing { color: var(--red); font-weight: bold; }
+a.pre-missing::before { content: '✖'; font-size: 9px; margin-right: 1px; }
+.prereq-warning { color: var(--red); font-weight: bold; cursor: help; }

@@ -115,6 +115,84 @@ export function scoreSchedule(sections) {
     return { days: byDay.size, gaps, earlyStarts };
 }
 
+/** The first overlapping meeting of two sections, as {day, a: meeting, b: meeting}, or null. */
+export function firstOverlap(a, b) {
+    if (!datesOverlap(a, b)) return null;
+    for (const m of a.meetings) {
+        for (const n of b.meetings) {
+            if (m.day === n.day && toMinutes(m.start) < toMinutes(n.end) && toMinutes(n.start) < toMinutes(m.end)) return { day: m.day, a: m, b: n };
+        }
+    }
+    return null;
+}
+
+const optionsClash = (x, y) => x.some(s => y.some(t => sectionsConflict(s, t)));
+
+/** Depth-first search over courses' options; calls visit(chosen) per timetable, stops when it returns true. */
+function searchOptions(perCourse, fixed, visit) {
+    const chosen = [...fixed];
+    let stop = false;
+    (function search(i) {
+        if (i === perCourse.length) { stop = visit([...chosen]) === true; return; }
+        for (const option of perCourse[i].options) {
+            if (option.some(s => chosen.some(c => sectionsConflict(s, c)))) continue;
+            chosen.push(...option);
+            search(i + 1);
+            chosen.length -= option.length;
+            if (stop) return;
+        }
+    })(0);
+}
+
+const feasible = (perCourse, fixed) => {
+    let ok = false;
+    searchOptions([...perCourse].sort((a, b) => a.options.length - b.options.length), fixed, () => (ok = true));
+    return ok;
+};
+
+/**
+ * Why no timetable exists, when every course has usable sections on its own.
+ * Returns {
+ *   pairs: [{codes: [a, b], example: {a: section, b: section, day, start, end}|null}]  courses (or locked
+ *          sections) that can never be taken together,
+ *   droppable: [code]  courses that, if removed, let everything else fit,
+ * }
+ */
+export function explainConflicts(courses, settings = {}) {
+    const { lockedSections = [], professors = {} } = settings;
+    const allowed = makeFilter(settings);
+    const lockedCrns = new Set(lockedSections.map(s => s.crn));
+    const scheduledCodes = new Set(courses.map(c => c.code));
+    const perCourse = courses.map(course => ({
+        code: course.code,
+        options: courseOptions(course, allowed, { professor: professors[course.code], lockedCrns }),
+    }));
+    // Locked sections of courses that aren't being scheduled act like single-option courses.
+    for (const section of lockedSections.filter(s => !scheduledCodes.has(s.code))) {
+        perCourse.push({ code: `${section.code} ${section.section} (locked)`, options: [[section]] });
+    }
+
+    const pairs = [];
+    for (let i = 0; i < perCourse.length; i++) {
+        for (let j = i + 1; j < perCourse.length; j++) {
+            const A = perCourse[i], B = perCourse[j];
+            if (A.options.some(x => B.options.some(y => !optionsClash(x, y)))) continue;
+            // Every combination clashes: show one overlap, from the first options of each.
+            let example = null;
+            outer: for (const x of A.options) for (const y of B.options) for (const s of x) for (const t of y) {
+                const hit = firstOverlap(s, t);
+                if (hit) { example = { a: s, b: t, day: hit.day, aTime: `${hit.a.start}–${hit.a.end}`, bTime: `${hit.b.start}–${hit.b.end}` }; break outer; }
+            }
+            pairs.push({ codes: [A.code, B.code], example });
+        }
+    }
+    const droppable = perCourse
+        .filter(c => !c.code.endsWith('(locked)'))
+        .filter(c => feasible(perCourse.filter(other => other !== c), []))
+        .map(c => c.code);
+    return { pairs, droppable };
+}
+
 const compareScores = (a, b) => a.days - b.days || a.gaps - b.gaps || a.earlyStarts - b.earlyStarts;
 
 /**

@@ -1,6 +1,6 @@
 // Weekly calendar: Mon-Fri, 08:00-22:00.
 import { el } from '../../shared/js/dom.js';
-import { DAYS, toMinutes, isOnline } from './solver.js';
+import { DAYS, toMinutes, isOnline, sectionsConflict } from './solver.js';
 
 const START_HOUR = 8;
 const END_HOUR = 22;
@@ -24,6 +24,7 @@ const meetingText = section => section.meetings.map(m => `${m.day} ${m.start}-${
  * @param {(code) => string} colorOf
  */
 export function renderCalendar(grid, unscheduledBox, sections, lockedCrns, colorOf) {
+    const clashing = new Set(sections.filter(a => sections.some(b => b.code !== a.code && sectionsConflict(a, b))).map(s => s.crn));
     grid.querySelectorAll('.event').forEach(event => event.remove());
     const unscheduled = [];
 
@@ -35,9 +36,10 @@ export function renderCalendar(grid, unscheduledBox, sections, lockedCrns, color
             const height = (toMinutes(meeting.end) - toMinutes(meeting.start)) / 60 * HOUR_HEIGHT;
             if (top < 0 || height <= 0) { unscheduled.push(section); continue; }
             grid.querySelector(`.day-column[data-day="${meeting.day}"]`).append(el('div', {
-                class: `event${lockedCrns.has(section.crn) ? ' locked' : ''}`,
+                class: `event${lockedCrns.has(section.crn) ? ' locked' : ''}${clashing.has(section.crn) ? ' clash' : ''}`,
                 style: `top:${top}px;height:${Math.max(height - 1, 20)}px;background:${colorOf(section.code)}`,
-                title: `${section.code} ${section.section} · CRN ${section.crn} · ${section.instructor}`,
+                'data-start': toMinutes(meeting.start), 'data-end': toMinutes(meeting.end),
+                dataset: { course: section.code, tipNote: `Section ${section.section} · CRN ${section.crn} · ${section.instructor}` },
             },
                 el('span', { class: 'time' }, `${meeting.start}-${meeting.end}`),
                 el('span', { class: 'title' }, `${section.code} ${section.section}`),
@@ -46,11 +48,44 @@ export function renderCalendar(grid, unscheduledBox, sections, lockedCrns, color
         }
     }
 
+    grid.querySelectorAll('.day-column').forEach(sideBySide);
+
     const unique = [...new Set(unscheduled)];
     unscheduledBox.replaceChildren(...(unique.length ? unique.map(section => el('div', {
         class: `event${lockedCrns.has(section.crn) ? ' locked' : ''}`, style: `background:${colorOf(section.code)}`,
+        dataset: { course: section.code, tipNote: `Section ${section.section} · CRN ${section.crn}` },
     },
         el('span', { class: 'title' }, `${section.code} ${section.section}${isOnline(section) ? ' · Online' : ''}`),
         `${section.instructor} · ${section.meetings.length ? meetingText(section) : 'No set meeting time'}`,
     )) : [el('p', { class: 'muted small' }, 'Nothing here.')]));
+}
+
+/** Overlapping blocks in a day share its width instead of hiding each other. */
+function sideBySide(column) {
+    const events = [...column.querySelectorAll('.event')]
+        .map(node => ({ node, start: Number(node.dataset.start), end: Number(node.dataset.end) }))
+        .sort((a, b) => a.start - b.start);
+    let cluster = [], clusterEnd = -1;
+    const place = () => {
+        const lanes = [];
+        for (const event of cluster) {
+            let lane = lanes.findIndex(end => end <= event.start);
+            if (lane < 0) { lane = lanes.length; lanes.push(0); }
+            lanes[lane] = event.end;
+            event.lane = lane;
+        }
+        if (lanes.length < 2) return;
+        for (const event of cluster) {
+            const width = 100 / lanes.length;
+            event.node.style.left = `calc(${event.lane * width}% + 2px)`;
+            event.node.style.right = 'auto';
+            event.node.style.width = `calc(${width}% - 4px)`;
+        }
+    };
+    for (const event of events) {
+        if (event.start >= clusterEnd && cluster.length) { place(); cluster = []; }
+        cluster.push(event);
+        clusterEnd = Math.max(clusterEnd, event.end);
+    }
+    if (cluster.length) place();
 }

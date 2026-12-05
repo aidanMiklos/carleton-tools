@@ -1,7 +1,7 @@
 // Degree requirements view: the calendar's requirement lines as blocks, each
 // course a chip coloured by whether it's done, planned or still missing.
 import { el } from '../../shared/js/dom.js';
-import { compactCode } from '../../shared/js/data.js';
+import { compactCode, spacedCode } from '../../shared/js/data.js';
 
 const fmt = n => (Math.round(n * 10) / 10).toFixed(1);
 const ICON = { done: '✔', planned: '◐', partial: '◔', missing: '○', note: 'ℹ' };
@@ -92,13 +92,15 @@ function optionChip(option, handlers) {
     const status = option.status;
     const matched = option.match;
     const shown = matched ? alternatives.find(a => compactCode(a.code) === matched.code) ?? option : option;
-    const title = alternatives.map(a => `${a.code}${a.title ? ` · ${a.title}` : ''}`).join('\nor ')
-        + (option.and?.length ? `\nwith ${option.and.map(a => a.code).join(', ')}` : '')
-        + `\n\n${matched ? 'Click to edit in your plan' : 'Click to add to your plan'}`;
+    const note = [
+        option.or?.length ? `or ${option.or.map(a => a.code).join(' / ')}` : '',
+        option.and?.length ? `with ${option.and.map(a => a.code).join(', ')}` : '',
+        matched ? 'Click to edit it in your plan' : 'Click to add it to your plan',
+    ].filter(Boolean).join(' · ');
     return el('button', {
         class: `chip ${status}`,
         type: 'button',
-        title,
+        dataset: { course: shown.code, tipNote: note },
         onclick: () => (matched ? handlers.onOpen(matched.code) : handlers.onAdd(option.code, option.title, option.credits)),
     },
         status === 'done' ? '✔ ' : status === 'missing' ? '+ ' : '',
@@ -112,7 +114,7 @@ function planChip(course, kind, handlers) {
     return el('button', {
         class: `chip ${kind} ${course.completed ? 'done' : 'planned'}`,
         type: 'button',
-        title: `${course.code} · ${course.name}\nCounted automatically. Click to edit.`,
+        dataset: { course: spacedCode(course.code), tipNote: 'Counted automatically · click to edit' },
         onclick: () => handlers.onOpen(course.code),
     }, course.completed ? '✔ ' : '', course.code);
 }

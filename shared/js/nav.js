@@ -2,12 +2,14 @@
 // Pages call renderNav('home' | 'planner' | 'scheduler'); the page's own content is
 // moved into the centred .page area. Modals stay outside so they can overlay everything.
 import { el } from './dom.js';
+import { initCourseTips } from './courseTips.js';
 
 const ROOT = new URL('../../', import.meta.url);
 const TABS = [
     { id: 'home', label: 'Home', path: '' },
     { id: 'planner', label: 'Degree Planner', path: 'planner/' },
     { id: 'scheduler', label: 'Timetable Scheduler', path: 'scheduler/' },
+    { id: 'tips', label: 'Carleton Tips', path: 'tips/' },
 ];
 
 const badge = (icon, text, red) => el('span', { class: `badge88${red ? ' red' : ''}` }, el('b', {}, icon), el('span', {}, text));
@@ -50,4 +52,5 @@ export function renderNav(active) {
         ),
     );
     document.body.prepend(site);
+    initCourseTips();
 }

@@ -4,14 +4,18 @@ import { attachAutocomplete } from '../../shared/js/autocomplete.js';
 import { downloadJson, readJsonFile } from '../../shared/js/storage.js';
 import { getTerms, getTermIndex, getCourse, getCatalogEntry, spacedCode, compactCode } from '../../shared/js/data.js';
 import * as Plan from '../../shared/js/plan.js';
+import { courseLink, linkify, prereqBox } from '../../shared/js/courseTips.js';
+import { checkPrereqs } from '../../shared/js/prereqs.js';
 import { state, persist, resetForTerm, exportable, importSettings } from './state.js';
-import { findSchedules, isOnline, isFull, DAYS } from './solver.js';
+import { findSchedules, explainConflicts, isOnline, isFull, DAYS } from './solver.js';
 import { initCalendar, renderCalendar, PALETTE } from './calendar.js';
 
 let terms = [];
 let shownCode = null;     // course in the details panel
 let results = [];         // [{sections, score}]
 let activeResult = -1;
+let conflictCodes = new Set(); // courses named in the last conflict report
+let clashPreview = [];          // example clashing sections drawn on the calendar
 let saved = [];            // sections of the timetable saved to the plan for this term
 const courseCache = new Map();
 
@@ -81,9 +85,12 @@ async function renderCourseList() {
                 onchange: event => { entry.professor = event.target.value || null; persist(); settingsChanged(); },
             }, el('option', { value: '' }, 'Any professor'), professors.map(p => el('option', { value: p, selected: p === entry.professor }, p)));
         }
+        const check = course?.prereqs ? checkPrereqs(course.prereqs, planCoursesExcept(entry.code), Plan.semesterOf(state.term)) : null;
         return el('li', {},
             el('span', { class: 'swatch', style: `background:${colorOf(entry.code)}` }),
-            el('span', { class: 'label', title: entry.title }, `${entry.code} · ${entry.title}`),
+            el('span', { class: 'label' }, el('span', { dataset: { course: entry.code } }, entry.code), ` · ${entry.title}`),
+            check?.verdict === 'missing' ? el('span', { class: 'prereq-warning', title: `Missing prerequisites: ${course.prereqs}` }, '⚠') : null,
+            conflictCodes.has(entry.code) ? el('span', { class: 'conflict-flag', title: 'Clashes with another course: see Step 3' }, '⏰') : null,
             picker,
             el('button', { class: 'remove', title: 'Remove', 'aria-label': `Remove ${entry.code}`, onclick: () => removeCourse(entry.code) }, '×'),
         );
@@ -113,9 +120,10 @@ async function renderDetails() {
     }
     const added = state.courses.find(c => c.code === course.code);
     const header = [
-        el('h3', { class: 'course-head' }, `${course.code} · ${course.title}`),
-        el('p', { class: 'course-sub' }, `${course.credits} credit${course.prereqs ? ` · Prerequisites: ${course.prereqs}` : ''}`),
+        el('h3', { class: 'course-head' }, courseLink(course.code), ` · ${course.title}`),
+        el('p', { class: 'course-sub' }, `${course.credits} credit · `, el('a', { href: calendarPage(course.code), target: '_blank', rel: 'noopener' }, 'Calendar description ↗')),
         planNote(course) ?? '',
+        prereqBox(course.prereqs, planCoursesExcept(course.code), Plan.semesterOf(state.term)),
     ];
 
     if (state.options.manual) {
@@ -165,6 +173,8 @@ async function renderDetails() {
 function settingsChanged() {
     results = [];
     activeResult = -1;
+    conflictCodes = new Set();
+    clashPreview = [];
     byId('resultsList').replaceChildren(el('li', { class: 'message' }, 'Press "Find Schedules" to build timetables.'));
     refresh();
     loadSaved().then(() => {
@@ -184,7 +194,7 @@ function refresh() {
 
 async function drawCalendar() {
     const locked = await lockedSections();
-    const shown = activeResult >= 0 ? results[activeResult].sections : saved.length ? saved : locked;
+    const shown = activeResult >= 0 ? results[activeResult].sections : clashPreview.length ? clashPreview : saved.length ? saved : locked;
     const sections = [...new Map([...locked, ...shown].map(s => [s.crn, s])).values()];
     renderCalendar(byId('calendarGrid'), byId('unscheduledList'), sections, new Set(state.locked.map(l => l.crn)), colorOf);
 }
@@ -200,13 +210,16 @@ async function find() {
     list.replaceChildren(el('li', { class: 'message' }, 'Searching…'));
     const courses = (await Promise.all(state.courses.map(c => loadCourse(c.code)))).filter(Boolean);
     const professors = Object.fromEntries(state.courses.filter(c => c.professor).map(c => [c.code, c.professor]));
-    const outcome = findSchedules(courses, {
+    const settings = {
         lockedSections: await lockedSections(),
         professors,
         timePrefs: state.timePrefs,
         excludeOnline: state.options.excludeOnline,
         excludeFull: state.options.excludeFull,
-    });
+    };
+    const outcome = findSchedules(courses, settings);
+    conflictCodes = new Set();
+    clashPreview = [];
     results = outcome.schedules;
     activeResult = results.length ? 0 : -1;
     renderStatus();
@@ -215,7 +228,8 @@ async function find() {
         list.replaceChildren(el('li', { class: 'message' },
             `No usable sections for ${outcome.unschedulable.join(', ')} with these settings (time limits, online/full filters, professor or locked sections).`));
     } else if (!results.length) {
-        list.replaceChildren(el('li', { class: 'message' }, 'Every combination has a time conflict. Try loosening your time preferences or unlocking sections.'));
+        list.replaceChildren(conflictReport(explainConflicts(courses, settings)));
+        renderCourseList();
     } else {
         list.replaceChildren(...results.map((result, i) => el('li', {
             class: i === activeResult ? 'active' : null,
@@ -227,11 +241,36 @@ async function find() {
             },
         },
             `${result.score.days} day${result.score.days === 1 ? '' : 's'} on campus · ${hoursText(result.score.gaps)} gaps`,
-            el('small', {}, result.sections.map(s => `${s.code} ${s.section}`).join(', ')),
+            el('small', {}, ...linkify(result.sections.map(s => `${s.code} ${s.section}`).join(', '))),
         )));
         if (outcome.truncated) list.append(el('li', { class: 'message' }, 'Showing the best of the first 5,000 timetables found.'));
     }
     drawCalendar();
+}
+
+/** "These courses always clash" box, shown when no timetable exists. */
+function conflictReport({ pairs, droppable }) {
+    for (const pair of pairs) pair.codes.forEach(code => conflictCodes.add(code.split(' ').slice(0, 2).join(' ')));
+    clashPreview = pairs.filter(p => p.example).flatMap(p => [p.example.a, p.example.b]);
+    if (!pairs.length) droppable.forEach(code => conflictCodes.add(code));
+    const codeLink = code => (/^[A-Z]{3,4} \d{4}$/.test(code) ? courseLink(code) : el('b', {}, code));
+    const dayName = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+    return el('li', { class: 'message conflict-report' },
+        el('p', { class: 'conflict-head' }, '⚠ No timetable fits all of these courses.'),
+        pairs.length
+            ? el('ul', {}, pairs.map(({ codes: [a, b], example }) => el('li', {},
+                codeLink(a), ' and ', codeLink(b), ' always clash',
+                example ? el('span', { class: 'small' },
+                    ` (e.g. ${example.a.code} ${example.a.section} ${example.aTime} and ${example.b.code} ${example.b.section} ${example.bTime} on ${dayName[example.day]})`) : '',
+                '.')))
+            : el('p', {}, 'No two courses clash on their own; it is the combination that doesn\'t fit.'),
+        droppable.length
+            ? el('p', {}, 'Drop one of ', ...droppable.flatMap((code, i) => [i ? (i === droppable.length - 1 ? ' or ' : ', ') : '', codeLink(code)]),
+                ' and the rest fit.')
+            : el('p', {}, 'Removing any single course isn\'t enough; try loosening your time preferences or unlocking sections.'),
+        clashPreview.length ? el('p', { class: 'small' }, 'The calendar below shows the clashing sections, outlined in yellow.') : null,
+        el('p', { class: 'small muted' }, 'Clashing courses are marked ⏰ in your list. Different professors or sections may help: check "Pick sections manually".'),
+    );
 }
 
 async function copyCrns() {
@@ -296,6 +335,8 @@ function changeTerm(code) {
 // ---------- the degree plan (shared with the planner through localStorage) ----------
 
 const planEntry = code => Plan.findCourse(compactCode(code));
+const planCoursesExcept = code => Plan.getCourses().filter(c => c.code !== compactCode(code));
+const calendarPage = code => `https://calendar.carleton.ca/search/?P=${encodeURIComponent(spacedCode(code))}`;
 
 /** "In your plan: Winter 2027" or an "Add to my plan" button, under a course's title. */
 function planNote(course) {
@@ -355,7 +396,7 @@ function renderPlanBox() {
             missing.length ? el('button', { class: 'btn small-btn', onclick: () => addCodes(missing.map(c => c.code)) }, 'Add all') : el('span', { class: 'small ok' }, 'All added ✓')),
         el('div', { class: 'plan-chips' }, todo.map(c => el('button', {
             class: `plan-chip${added.has(c.code) ? ' added' : ''}`,
-            title: added.has(c.code) ? `${c.name}: already in your list` : `${c.name}: click to add`,
+            dataset: { course: spacedCode(c.code), tipNote: added.has(c.code) ? 'Already in your list' : 'Click to add it to your list' },
             onclick: () => (added.has(c.code) ? null : addCodes([c.code])),
         }, added.has(c.code) ? '✓ ' : '+ ', spacedCode(c.code)))),
     );

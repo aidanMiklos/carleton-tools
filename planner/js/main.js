@@ -5,6 +5,7 @@ import { downloadJson, readJsonFile, load, save } from '../../shared/js/storage.
 import { compactCode, getCatalogEntry, getTerms, searchCourses, spacedCode } from '../../shared/js/data.js';
 import { getDegree, getDegreeIndex, searchDegrees, evaluate } from '../../shared/js/degrees.js';
 import * as Plan from '../../shared/js/plan.js';
+import { prereqBox } from '../../shared/js/courseTips.js';
 import { CATEGORIES } from '../../shared/js/constants.js';
 import { placementProblems } from './validation.js';
 import { initGraph, renderGraph, fitGraph, toggleFullscreen } from './graph.js';
@@ -17,6 +18,7 @@ import { populateSelects, labelSemesters, readCourseForm, writeCourseForm, blank
 const VIEWS = { semesters: 'Drag courses between semesters. Click one to edit it.', requirements: 'Click a course to add it to your plan.', graph: 'Arrows point from a prerequisite to the course that needs it.' };
 let view = VIEWS[load('planner:view')] ? load('planner:view') : 'semesters';
 let editingCode = null;                 // null while adding
+let dialogPrereqs = null;               // calendar prerequisite text for the course in the dialog
 let offeredTerms = new Set();           // term codes with scraped timetables
 let degree = null;
 let degreeLoading = false;
@@ -94,7 +96,8 @@ function openAdd(prefill = {}) {
     byId('courseSubmit').textContent = 'Add Course';
     byId('courseCode').disabled = false;
     byId('deleteCourseButton').hidden = true;
-    byId('catalogHint').hidden = true;
+    dialogPrereqs = null;
+    renderDialogPrereqs();
     openModal('courseModal');
     byId(prefill.code ? (prefill.year ? 'courseSubmit' : 'year') : 'courseCode').focus();
 }
@@ -108,7 +111,13 @@ function openEdit(code) {
     byId('courseSubmit').textContent = 'Save';
     byId('courseCode').disabled = true;
     byId('deleteCourseButton').hidden = false;
-    byId('catalogHint').hidden = true;
+    dialogPrereqs = null;
+    renderDialogPrereqs();
+    getCatalogEntry(code).then(entry => {
+        if (editingCode !== code || !entry) return;
+        dialogPrereqs = entry.prereqs || '';
+        renderDialogPrereqs();
+    });
     openModal('courseModal');
 }
 
@@ -140,9 +149,10 @@ function deleteCourse() {
 
 /** Fill the name and credits from the scraped data, and prerequisites that are already in the plan. */
 async function fillFromCatalog(code, { keepName = false } = {}) {
-    const hint = byId('catalogHint');
     const entry = await getCatalogEntry(code);
-    if (!entry) { hint.hidden = true; return; }
+    dialogPrereqs = entry ? entry.prereqs || '' : null;
+    renderDialogPrereqs();
+    if (!entry) return;
     if (!keepName || !byId('courseName').value) byId('courseName').value = entry.title;
     if (entry.credits > 0) byId('credits').value = entry.credits;
     if (entry.prereqs && !byId('prerequisites').value) {
@@ -150,8 +160,16 @@ async function fillFromCatalog(code, { keepName = false } = {}) {
         const inPlan = [...new Set(mentioned)].filter(c => Plan.findCourse(c));
         byId('prerequisites').value = inPlan.join(', ');
     }
-    hint.textContent = entry.prereqs ? `Calendar prerequisites: ${entry.prereqs}` : '';
-    hint.hidden = !entry.prereqs;
+}
+
+/** The calendar's prerequisites, checked against the plan for the semester picked in the dialog. */
+function renderDialogPrereqs() {
+    const box = byId('prereqHint');
+    if (dialogPrereqs === null) { box.replaceChildren(); return; }
+    const year = byId('year').value, semester = byId('semester').value;
+    const code = editingCode ?? compactCode(byId('courseCode').value);
+    const others = Plan.getCourses().filter(c => c.code !== code);
+    box.replaceChildren(prereqBox(dialogPrereqs, others, year && semester ? { year, semester } : null));
 }
 
 // ---------- settings dialog ----------
@@ -276,7 +294,8 @@ function init() {
     renderLegend();
 
     byId('courseForm').addEventListener('submit', submitCourse);
-    byId('year').addEventListener('change', labelSemesters);
+    byId('year').addEventListener('change', () => { labelSemesters(); renderDialogPrereqs(); });
+    byId('semester').addEventListener('change', renderDialogPrereqs);
     byId('deleteCourseButton').addEventListener('click', deleteCourse);
     byId('addButton').addEventListener('click', () => openAdd());
     byId('settingsForm').addEventListener('submit', saveSettings);

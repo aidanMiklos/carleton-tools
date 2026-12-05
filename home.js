@@ -6,6 +6,7 @@ import { getTerms, getCourse, spacedCode } from './shared/js/data.js';
 import { getDegree, getDegreeIndex, searchDegrees, evaluate } from './shared/js/degrees.js';
 import * as Plan from './shared/js/plan.js';
 import { cgpaOf } from './planner/js/summary.js';
+import { courseLink } from './shared/js/courseTips.js';
 
 const fmt = n => n.toFixed(1);
 const DAYS = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
@@ -104,7 +105,7 @@ async function termBox(plan, terms) {
                 el('a', { class: 'btn', href: `scheduler/?term=${term}` }, '📅 Browse the timetable')));
         return;
     }
-    const courseList = el('ul', { class: 'term-courses' }, todo.map(c => el('li', {}, spacedCode(c.code), ' ', el('small', {}, c.name))));
+    const courseList = el('ul', { class: 'term-courses' }, todo.map(c => el('li', {}, courseLink(c.code), ' ', el('small', {}, c.name))));
     if (!timetable) {
         body.replaceChildren(courseList, el('p', { class: 'small muted' }, 'No timetable saved for this term yet.'),
             el('div', { class: 'actions' }, el('a', { class: 'btn btn-primary', href: `scheduler/?term=${term}&courses=${todo.map(c => c.code).join(',')}` }, '📅 Build my timetable »')));
@@ -118,13 +119,13 @@ async function termBox(plan, terms) {
     for (const section of sections) {
         for (const m of section.meetings) {
             if (!byDay.has(m.day)) byDay.set(m.day, []);
-            byDay.get(m.day).push({ ...m, label: `${section.code} ${section.section}` });
+            byDay.get(m.day).push({ ...m, code: section.code, label: `${section.code} ${section.section}` });
         }
     }
     const rows = Object.keys(DAYS).filter(d => byDay.has(d)).map(day => el('tr', {},
         el('th', {}, day),
         el('td', {}, byDay.get(day).sort((a, b) => a.start.localeCompare(b.start))
-            .map(m => el('span', { class: 'slot' }, el('b', {}, m.label), ` ${m.start}–${m.end}`)))));
+            .map(m => el('span', { class: 'slot' }, el('b', { dataset: { course: m.code } }, m.label), ` ${m.start}–${m.end}`)))));
     const crns = [...new Set(timetable.sections.map(s => s.crn))];
     body.replaceChildren(courseList,
         rows.length ? el('table', { class: 'week' }, el('tbody', {}, rows)) : el('p', { class: 'muted' }, 'No scheduled meeting times.'),

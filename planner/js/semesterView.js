@@ -1,6 +1,7 @@
 // Semester view: a card per course, dragged between semesters. Each semester
 // shows its real term (once the start year is set) and links to the scheduler.
 import { el } from '../../shared/js/dom.js';
+import { spacedCode } from '../../shared/js/data.js';
 import { CATEGORIES, DEFAULT_COLOR, SEMESTERS } from '../../shared/js/constants.js';
 import { placementProblems } from './validation.js';
 
@@ -87,7 +88,6 @@ function courseCard(course, handlers) {
         class: `course-card${course.completed ? ' completed' : ''}`,
         style: `--card-color:${color}`,
         draggable: 'true',
-        title: 'Click to edit, drag to move',
         onclick: () => handlers.onOpen(course.code),
         ondragstart: event => {
             draggedCode = course.code;
@@ -101,7 +101,7 @@ function courseCard(course, handlers) {
             document.querySelectorAll('.semester').forEach(s => s.classList.remove('drag-over', 'drag-invalid'));
         },
     },
-        el('span', { class: 'code' }, course.code, section ? el('span', { class: 'section-tag', title: 'Section from your saved timetable' }, section) : null),
+        el('span', { class: 'code' }, el('span', { dataset: { course: spacedCode(course.code) } }, course.code), section ? el('span', { class: 'section-tag', title: 'Section from your saved timetable' }, section) : null),
         el('span', { class: 'name' }, course.name || 'No name'),
         el('div', { class: 'meta' },
             el('span', {}, `${course.credits} cr${course.grade && course.grade !== 'N/A' ? ` · ${course.grade}` : ''}`),

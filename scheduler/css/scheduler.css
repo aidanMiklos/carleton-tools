@@ -100,3 +100,16 @@
 .plan-note { margin: -4px 0 8px; font-size: 11px; }
 
 .result-actions { margin-bottom: 8px; align-items: center; }
+
+/* No timetable fits: which courses clash */
+.results .conflict-report { color: var(--text); background: var(--red-soft); border: 1px solid var(--red); border-left-width: 4px; }
+.results .conflict-report:hover { background: var(--red-soft); border-color: var(--red); }
+.conflict-report p { margin: 0 0 5px; }
+.conflict-report ul { margin: 0 0 6px; padding-left: 18px; }
+.results .conflict-report li { margin-bottom: 2px; padding: 0; background: none; border: 0; cursor: default; list-style: disc; counter-increment: none; }
+.results .conflict-report li::before { content: none; }
+.results .conflict-report li:hover { background: none; }
+.event.clash { outline: 2px solid #ffd400; outline-offset: -2px; opacity: .85; }
+.conflict-head { font-weight: bold; color: var(--red-dark); }
+.conflict-flag { cursor: help; }
+.item-list li:has(.conflict-flag) { background: var(--red-soft); }
