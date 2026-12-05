@@ -4,9 +4,9 @@ import { DAYS, toMinutes, isOnline } from './solver.js';
 
 const START_HOUR = 8;
 const END_HOUR = 22;
-const HOUR_HEIGHT = 50; // px, matches .time-labels / .day-column in scheduler.css
+const HOUR_HEIGHT = 40; // px, matches .time-labels / .day-column in scheduler.css
 
-export const PALETTE = ['#2563eb', '#059669', '#d97706', '#db2777', '#7c3aed', '#0891b2', '#dc2626', '#65a30d', '#c026d3', '#475569'];
+export const PALETTE = ['#e91c24', '#1a1a1a', '#1f5fbf', '#2e7d32', '#c77700', '#6a3d9a', '#00838f', '#8d6e63', '#5c6b7a', '#ad1457'];
 
 export function initCalendar(head, timeLabels, grid) {
     head.append(...DAYS.map(day => el('div', {}, day.toUpperCase())));

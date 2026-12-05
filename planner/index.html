@@ -5,128 +5,154 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Degree Planner · Carleton Tools</title>
     <link rel="icon" type="image/png" href="../shared/images/aidanweblogo.png">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
     <link rel="stylesheet" href="../shared/css/theme.css">
     <link rel="stylesheet" href="css/planner.css">
     <script src="https://unpkg.com/vis-network@10.1.5/standalone/umd/vis-network.min.js"></script>
     <script src="js/main.js" type="module"></script>
 </head>
 <body>
-    <main class="container mx-auto px-6 py-6">
-
-        <section class="mb-6">
-            <h2 class="text-lg font-semibold mb-4">Add Course</h2>
-            <form id="addCourseForm" class="course-form grid grid-cols-1 md:grid-cols-4 gap-4" autocomplete="off">
-                <div><input id="courseCode" type="text" placeholder="Course Code (e.g., COMP 2402)" class="field"></div>
-                <div><input id="courseName" type="text" placeholder="Course Name" class="field"></div>
-                <div><input id="prerequisites" type="text" placeholder="Prerequisites (e.g., COMP1406)" class="field"></div>
-                <div><input id="credits" type="number" step="0.5" min="0.5" value="0.5" placeholder="Credits" class="field"></div>
-                <div class="select-wrapper"><select id="category" class="field"></select></div>
-                <div class="select-wrapper"><select id="grade" class="field"></select></div>
-                <div class="select-wrapper"><select id="year" class="field"></select></div>
-                <div class="select-wrapper"><select id="semester" class="field"></select></div>
-                <div class="flex items-center space-x-4">
-                    <label class="checkbox"><input id="majorCGPA" type="checkbox" checked> Major CGPA</label>
-                    <label class="checkbox"><input id="completed" type="checkbox"> Completed</label>
-                </div>
-            </form>
-            <p id="catalogHint" class="hint" hidden></p>
-            <button id="addCourseButton" class="btn btn-primary mt-4" type="submit" form="addCourseForm">+ Add Course</button>
-            <p id="addError" class="error" hidden></p>
-        </section>
-
-        <section class="mb-6 flex flex-wrap gap-3">
-            <button id="exportButton" class="btn btn-purple">Export Plan</button>
-            <button id="importButton" class="btn btn-yellow">Import Plan</button>
-            <input type="file" id="importInput" accept=".json,application/json" hidden>
-            <button id="requirementsButton" class="btn btn-indigo">Degree Settings</button>
-            <button id="sampleButton" class="btn">Load Sample Plan</button>
-            <button id="clearButton" class="btn btn-danger">Clear Plan</button>
-        </section>
-
-        <section class="mb-6">
-            <button id="creditsToggle" class="credits-toggle" aria-expanded="false" aria-controls="creditsTable">
-                Credits: <b id="completedCredits">0.0</b> (Completed) + <b id="plannedCredits">0.0</b> (Planned)
-                / <b id="requiredCredits">20.0</b> (Required) <span class="chevron">▾</span>
-            </button>
-            <div id="creditsProgress" class="progress mt-1" role="progressbar" aria-label="Credits toward degree">
-                <div id="completedBar" class="progress-bar completed"></div>
-                <div id="plannedBar" class="progress-bar planned"></div>
+    <div class="planner-top">
+        <section class="window">
+            <h2 class="titlebar">Add a course</h2>
+            <div class="window-body">
+                <form id="addCourseForm" class="form-grid" autocomplete="off">
+                    <label class="label">Course code<input id="courseCode" type="text" placeholder="e.g. COMP 2402"></label>
+                    <label class="label span-2">Course name<input id="courseName" type="text" placeholder="Filled in for known courses"></label>
+                    <label class="label">Credits<input id="credits" type="number" step="0.5" min="0.5" value="0.5"></label>
+                    <label class="label span-2">Prerequisites in your plan<input id="prerequisites" type="text" placeholder="e.g. COMP1406, COMP1805"></label>
+                    <label class="label">Category<select id="category"></select></label>
+                    <label class="label">Grade<select id="grade"></select></label>
+                    <label class="label">Year<select id="year"></select></label>
+                    <label class="label">Semester<select id="semester"></select></label>
+                    <div class="span-2 row checks">
+                        <label class="checkbox"><input id="majorCGPA" type="checkbox" checked> Counts toward major CGPA</label>
+                        <label class="checkbox"><input id="completed" type="checkbox"> Completed</label>
+                    </div>
+                </form>
+                <p id="catalogHint" class="hint" hidden></p>
+                <p id="addError" class="error" hidden></p>
+                <div class="row add-row"><button id="addCourseButton" class="btn btn-primary btn-big" type="submit" form="addCourseForm">Add Course »</button></div>
             </div>
-            <table id="creditsTable" class="credits-table mt-4" hidden>
-                <thead><tr><th>Category</th><th>Completed</th><th>Planned</th><th>Required</th></tr></thead>
-                <tbody></tbody>
-            </table>
-            <p class="mt-2 text-sm">CGPA: <b id="cgpa">N/A</b> | Major CGPA: <b id="majorCgpa">N/A</b></p>
-            <p id="creditsMessage" class="text-sm mt-2"></p>
         </section>
 
-        <section id="flowchart" class="view">
-            <div id="flowchartCanvas"></div>
-            <button id="toSemesterView" class="view-toggle" title="Semester view" aria-label="Switch to semester view"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg></button>
-            <button id="recenterButton" class="btn graph-recenter">Recenter</button>
-            <button id="fullscreenButton" class="btn graph-fullscreen" title="Fullscreen" aria-label="Toggle fullscreen"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button>
-            <div id="legend" class="legend"></div>
+        <section class="window dark">
+            <h2 class="titlebar">Your progress</h2>
+            <div class="window-body">
+                <p class="credits-line">
+                    <b id="completedCredits">0.0</b> completed + <b id="plannedCredits">0.0</b> planned
+                    of <b id="requiredCredits">20.0</b> credits
+                </p>
+                <div id="creditsProgress" class="progress" role="progressbar" aria-label="Credits toward degree" title="Click for the breakdown">
+                    <div id="completedBar" class="progress-bar completed"></div>
+                    <div id="plannedBar" class="progress-bar planned"></div>
+                </div>
+                <p class="key small"><span class="key-swatch completed"></span> Completed <span class="key-swatch planned"></span> Planned
+                    <button id="creditsToggle" class="link-button" aria-expanded="false" aria-controls="creditsTable">Breakdown ▾</button></p>
+                <table id="creditsTable" class="grid-table" hidden>
+                    <thead><tr><th>Category</th><th>Done</th><th>Planned</th><th>Needed</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <div class="gpa">
+                    <div><span class="small muted">CGPA</span><b id="cgpa">N/A</b></div>
+                    <div><span class="small muted">Major CGPA</span><b id="majorCgpa">N/A</b></div>
+                </div>
+                <p id="creditsMessage" class="small"></p>
+            </div>
         </section>
+    </div>
 
-        <section id="semesterView" class="view" hidden>
-            <button id="toFlowchartView" class="view-toggle" title="Prerequisite graph" aria-label="Switch to prerequisite graph"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><path d="M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9"/><path d="M12 12v3"/></svg></button>
-            <div id="semesterContainer" class="semester-container"></div>
-        </section>
-    </main>
+    <div class="toolbar plan-toolbar">
+        <button id="exportButton" class="btn">💾 Export Plan</button>
+        <button id="importButton" class="btn">📂 Import Plan</button>
+        <input type="file" id="importInput" accept=".json,application/json" hidden>
+        <span class="sep"></span>
+        <button id="requirementsButton" class="btn">⚙ Degree Settings</button>
+        <span class="sep"></span>
+        <button id="sampleButton" class="btn">Load Sample Plan</button>
+        <button id="clearButton" class="btn btn-danger">✖ Clear Plan</button>
+    </div>
+
+    <section class="window view-window">
+        <h2 class="titlebar"><span id="viewTitle">Prerequisite map</span><span class="right small">Click a course to edit it</span></h2>
+        <div class="window-body">
+            <div class="toolbar view-toolbar">
+                <button id="toFlowchartView" class="btn" aria-pressed="true">Prerequisite map</button>
+                <button id="toSemesterView" class="btn" aria-pressed="false">Semester view</button>
+                <span class="sep"></span>
+                <button id="recenterButton" class="btn">Recenter</button>
+                <button id="fullscreenButton" class="btn">Full screen</button>
+                <div id="legend" class="legend"></div>
+            </div>
+            <div id="flowchart" class="inset graph-paper">
+                <div id="flowchartCanvas"></div>
+            </div>
+            <div id="semesterView" hidden>
+                <div id="semesterContainer" class="semester-container"></div>
+            </div>
+        </div>
+    </section>
 
     <div id="courseModal" class="modal" hidden>
-        <form id="courseModalForm" class="modal-content" autocomplete="off">
-            <h2 class="text-lg font-semibold mb-4">Course Details</h2>
-            <div class="course-form grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div><input id="modalCourseCode" type="text" disabled class="field"></div>
-                <div><input id="modalCourseName" type="text" placeholder="Course Name" class="field"></div>
-                <div><input id="modalPrerequisites" type="text" placeholder="Prerequisites" class="field"></div>
-                <div><input id="modalCredits" type="number" step="0.5" min="0.5" placeholder="Credits" class="field"></div>
-                <div class="select-wrapper"><select id="modalCategory" class="field"></select></div>
-                <div class="select-wrapper"><select id="modalGrade" class="field"></select></div>
-                <div class="select-wrapper"><select id="modalYear" class="field"></select></div>
-                <div class="select-wrapper"><select id="modalSemester" class="field"></select></div>
-                <div class="md:col-span-4 flex justify-center items-center space-x-6 mt-2">
-                    <label class="checkbox"><input id="modalMajorCGPA" type="checkbox"> Major CGPA</label>
-                    <label class="checkbox"><input id="modalCompleted" type="checkbox"> Completed</label>
+        <form id="courseModalForm" class="window wide" autocomplete="off">
+            <h2 class="titlebar">Course properties</h2>
+            <div class="window-body">
+                <div class="form-grid">
+                    <label class="label">Course code<input id="modalCourseCode" type="text" disabled></label>
+                    <label class="label span-2">Course name<input id="modalCourseName" type="text"></label>
+                    <label class="label">Credits<input id="modalCredits" type="number" step="0.5" min="0.5"></label>
+                    <label class="label span-2">Prerequisites in your plan<input id="modalPrerequisites" type="text"></label>
+                    <label class="label">Category<select id="modalCategory"></select></label>
+                    <label class="label">Grade<select id="modalGrade"></select></label>
+                    <label class="label">Year<select id="modalYear"></select></label>
+                    <label class="label">Semester<select id="modalSemester"></select></label>
+                    <div class="span-2 row checks">
+                        <label class="checkbox"><input id="modalMajorCGPA" type="checkbox"> Counts toward major CGPA</label>
+                        <label class="checkbox"><input id="modalCompleted" type="checkbox"> Completed</label>
+                    </div>
+                </div>
+                <p id="modalError" class="error" hidden></p>
+                <div class="modal-actions">
+                    <button id="deleteCourseButton" class="btn btn-danger" type="button" style="margin-right:auto">Delete</button>
+                    <button class="btn btn-primary" type="submit">OK</button>
+                    <button class="btn" type="button" data-close>Cancel</button>
                 </div>
             </div>
-            <div class="mt-6 flex justify-between gap-3 flex-wrap">
-                <button class="btn btn-primary" type="submit">Update</button>
-                <button id="deleteCourseButton" class="btn btn-danger" type="button">Delete</button>
-                <button class="btn" type="button" data-close>Close</button>
-            </div>
-            <p id="modalError" class="error" hidden></p>
         </form>
     </div>
 
     <div id="requirementsModal" class="modal" hidden>
-        <form id="requirementsForm" class="modal-content">
-            <h2 class="text-lg font-semibold mb-4">Degree Settings</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <label class="label">Total credits required<input id="reqTotal" type="number" step="0.5" min="0" class="field"></label>
-                <label class="label">Program credits required<input id="reqProgram" type="number" step="0.5" min="0" class="field"></label>
-                <label class="label">Breadth credits required<input id="reqBreadth" type="number" step="0.5" min="0" class="field"></label>
-                <label class="label">Free elective credits required<input id="reqFree" type="number" step="0.5" min="0" class="field"></label>
-                <label class="label md:col-span-2">Year 1 started in the fall of
-                    <input id="startYear" type="number" min="2000" max="2100" placeholder="e.g. 2024" class="field">
-                    <small>Lets the planner send a semester to the scheduler.</small>
-                </label>
+        <form id="requirementsForm" class="window">
+            <h2 class="titlebar">Degree settings</h2>
+            <div class="window-body">
+                <div class="form-grid two">
+                    <label class="label">Total credits required<input id="reqTotal" type="number" step="0.5" min="0"></label>
+                    <label class="label">Program credits<input id="reqProgram" type="number" step="0.5" min="0"></label>
+                    <label class="label">Breadth credits<input id="reqBreadth" type="number" step="0.5" min="0"></label>
+                    <label class="label">Free elective credits<input id="reqFree" type="number" step="0.5" min="0"></label>
+                    <label class="label span-all">Year 1 started in the fall of
+                        <input id="startYear" type="number" min="2000" max="2100" placeholder="e.g. 2024">
+                        <small>Lets the semester view send a term's courses to the scheduler.</small>
+                    </label>
+                </div>
+                <p id="requirementsError" class="error" hidden></p>
+                <div class="modal-actions">
+                    <button class="btn btn-primary" type="submit">OK</button>
+                    <button class="btn" type="button" data-close>Cancel</button>
+                </div>
             </div>
-            <div class="mt-6 flex justify-between gap-3">
-                <button class="btn btn-primary" type="submit">Update</button>
-                <button class="btn" type="button" data-close>Close</button>
-            </div>
-            <p id="requirementsError" class="error" hidden></p>
         </form>
     </div>
 
     <div id="messageModal" class="modal" hidden>
-        <div class="modal-content">
-            <h2 class="text-lg font-semibold mb-4">Notice</h2>
-            <div id="messageContent" class="mb-4"></div>
-            <button class="btn btn-primary w-full justify-center" type="button" data-close>OK</button>
+        <div class="window">
+            <h2 class="titlebar">Carleton Tools</h2>
+            <div class="window-body message-body">
+                <span class="message-icon" aria-hidden="true">!</span>
+                <div id="messageContent"></div>
+            </div>
+            <div class="window-body modal-actions" style="margin-top:0">
+                <button class="btn" type="button" data-close style="min-width:75px">OK</button>
+            </div>
         </div>
     </div>
 </body>

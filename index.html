@@ -8,18 +8,21 @@
     <link rel="icon" type="image/png" href="shared/images/aidanweblogo.png">
     <link rel="stylesheet" href="shared/css/theme.css">
     <style>
-        main { max-width: 960px; margin: 0 auto; padding: 3rem 1.5rem; }
-        h1 { margin: 0 0 0.5rem; font-size: 2rem; }
-        .lead { color: var(--muted); margin: 0 0 2.5rem; max-width: 40rem; line-height: 1.5; }
-        .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
-        .tool { display: block; padding: 1.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
-                color: inherit; text-decoration: none; transition: border-color 0.2s, transform 0.2s; }
-        .tool:hover { border-color: var(--accent-hover); transform: translateY(-2px); }
-        .tool h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
-        .tool p { margin: 0; color: var(--muted); line-height: 1.5; }
-        .flow { margin-top: 2.5rem; color: var(--muted); line-height: 1.6; }
-        footer { margin-top: 3rem; font-size: 0.8rem; color: var(--muted); }
-        footer a { color: var(--muted); }
+        .home { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; }
+        .welcome h1 { margin: 0 0 6px; font-size: 20px; color: var(--red-dark); }
+        .welcome p { margin: 0 0 8px; }
+        .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .tool { display: flex; gap: 10px; padding: 10px; background: #fff; border: 1px solid var(--grey-3); color: inherit; text-decoration: none; }
+        .tool:hover { border-color: var(--red); background: var(--red-soft); }
+        .tool .icon { width: 48px; height: 48px; flex: none; display: grid; place-items: center; font-size: 26px;
+            background: linear-gradient(#fff, #e4e4e0); border: 1px solid var(--grey-4); border-radius: 4px; box-shadow: inset 1px 1px 0 #fff; }
+        .tool h2 { margin: 0 0 3px; font-size: 14px; color: var(--link); text-decoration: underline; }
+        .tool p { margin: 0; }
+        .steps { margin: 0; padding-left: 20px; }
+        .steps li { margin-bottom: 4px; }
+        .news dt { font-weight: bold; color: var(--red-dark); }
+        .news dd { margin: 0 0 8px; }
+        @media (max-width: 760px) { .home, .tools { grid-template-columns: 1fr; } }
     </style>
     <script type="module">
         import { renderNav } from './shared/js/nav.js';
@@ -27,24 +30,60 @@
     </script>
 </head>
 <body>
-    <main>
-        <h1>Carleton Tools</h1>
-        <p class="lead">Free tools for planning your degree at Carleton University. Everything is saved in your own browser: no account, nothing sent anywhere.</p>
-        <div class="tools">
-            <a class="tool" href="planner/">
-                <h2>Degree Planner</h2>
-                <p>Map every course across your degree, see the prerequisite graph, and track credits by category and your CGPA.</p>
-            </a>
-            <a class="tool" href="scheduler/">
-                <h2>Timetable Scheduler</h2>
-                <p>Pick your courses for a term and get conflict-free timetables that fit the days and hours you want, using live section data.</p>
-            </a>
+    <div class="home">
+        <div>
+            <section class="window">
+                <h2 class="titlebar">Welcome</h2>
+                <div class="window-body welcome">
+                    <h1>Plan your degree. Build your timetable.</h1>
+                    <p>Free tools for Carleton students. Everything is saved in your own browser: no account, no sign-up, nothing sent anywhere.</p>
+                    <div class="tools">
+                        <a class="tool" href="planner/">
+                            <span class="icon" aria-hidden="true">🎓</span>
+                            <span><h2>Degree Planner</h2><p>Lay out every course year by year, see the prerequisite map, and track your credits and CGPA.</p></span>
+                        </a>
+                        <a class="tool" href="scheduler/">
+                            <span class="icon" aria-hidden="true">📅</span>
+                            <span><h2>Timetable Scheduler</h2><p>Pick a term's courses and get conflict-free timetables that fit the days and hours you want.</p></span>
+                        </a>
+                    </div>
+                </div>
+            </section>
+            <section class="window">
+                <h2 class="titlebar">How they work together</h2>
+                <div class="window-body">
+                    <ol class="steps">
+                        <li>In the <a href="planner/">Degree Planner</a>, add your courses (or try <em>Load Sample Plan</em>).</li>
+                        <li>Open <em>Degree Settings</em> and enter the year you started.</li>
+                        <li>Switch to the semester view and click <em>Schedule this term</em> on an upcoming semester.</li>
+                        <li>The scheduler opens with those courses. Press <em>Find Schedules</em>, then <em>Copy CRNs</em> for registration.</li>
+                    </ol>
+                </div>
+            </section>
         </div>
-        <p class="flow">They work together: set the year you started in the planner's <em>Degree Settings</em>, then use <em>Schedule this term</em> in its semester view to send that term's courses straight to the scheduler.</p>
-        <footer>
-            Not affiliated with Carleton University. Section data is collected from Carleton Central's public timetable and can be out of date. Always confirm in Carleton Central before registering.
-            · <a href="https://github.com/aidanMiklos/carleton-tools">Source</a>
-        </footer>
-    </main>
+        <aside>
+            <section class="window dark">
+                <h2 class="titlebar">What's new</h2>
+                <div class="window-body">
+                    <dl class="news">
+                        <dt>December 2026</dt>
+                        <dd>Planner and scheduler joined into one site. Plans now save automatically.</dd>
+                        <dd>Winter 2027 and Fall 2026 sections added.</dd>
+                    </dl>
+                </div>
+            </section>
+            <section class="window dark">
+                <h2 class="titlebar">Terms available</h2>
+                <div class="window-body" id="termsBox"><span class="muted">Loading…</span></div>
+            </section>
+        </aside>
+    </div>
+    <script type="module">
+        import { getTerms } from './shared/js/data.js';
+        const terms = await getTerms();
+        document.getElementById('termsBox').innerHTML = terms.length
+            ? terms.map(t => `<div><b>${t.name}</b> <span class="muted small">(${t.subjects.reduce((n, s) => n + s.courses, 0)} courses)</span></div>`).join('')
+            : '<span class="muted">No timetable data yet.</span>';
+    </script>
 </body>
 </html>

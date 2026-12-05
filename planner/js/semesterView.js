@@ -73,6 +73,7 @@ function courseCard(course, handlers) {
     const color = category?.color ?? DEFAULT_COLOR;
     const card = el('div', {
         class: 'course-card',
+        style: `--card-color:${color}`,
         draggable: 'true',
         onclick: () => handlers.onOpen(course.code),
         ondragstart: event => {
@@ -91,7 +92,7 @@ function courseCard(course, handlers) {
         el('span', { class: 'name' }, course.name || 'No name'),
         el('div', { class: 'meta' },
             el('span', {}, `${course.credits} Cr${course.grade && course.grade !== 'N/A' ? ` · ${course.grade}` : ''}`),
-            el('span', { class: 'badge', style: `background:${color}33;color:${color}` }, category?.label ?? course.category),
+            el('span', { class: 'badge', style: `color:${color}` }, category?.label ?? course.category),
         ),
         course.completed && el('span', { class: 'done', title: 'Completed' }, '✔'),
     );

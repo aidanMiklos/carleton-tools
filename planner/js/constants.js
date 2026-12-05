@@ -7,11 +7,11 @@ export const SEMESTER_ORDER = { Fall: 1, Winter: 2, Summer: 3 };
 export const SEMESTER_LEVEL_OFFSET = { Fall: 0, Winter: 0.3, Summer: 0.6 };
 
 export const CATEGORIES = {
-    program: { label: 'Program', longLabel: 'Program (COMP, MATH, STAT)', color: '#3b82f6' },
-    breadth: { label: 'Breadth', longLabel: 'Breadth Elective', color: '#10b981' },
-    free: { label: 'Free', longLabel: 'Free Elective', color: '#8b5cf6' },
+    program: { label: 'Program', longLabel: 'Program (COMP, MATH, STAT)', color: '#e91c24' },
+    breadth: { label: 'Breadth', longLabel: 'Breadth Elective', color: '#1a1a1a' },
+    free: { label: 'Free', longLabel: 'Free Elective', color: '#6b6b6b' },
 };
-export const DEFAULT_COLOR = '#4a5568';
+export const DEFAULT_COLOR = '#9a9a9a';
 
 // Carleton's 12-point scale.
 export const GRADE_POINTS = {

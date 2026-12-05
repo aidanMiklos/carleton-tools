@@ -45,8 +45,14 @@ const semesterHandlers = {
 
 function showView(next) {
     view = next;
-    byId('flowchart').hidden = view !== 'graph';
-    byId('semesterView').hidden = view !== 'semesters';
+    const graph = view === 'graph';
+    byId('flowchart').hidden = !graph;
+    byId('semesterView').hidden = graph;
+    byId('recenterButton').hidden = !graph;
+    byId('fullscreenButton').hidden = !graph;
+    byId('toFlowchartView').setAttribute('aria-pressed', String(graph));
+    byId('toSemesterView').setAttribute('aria-pressed', String(!graph));
+    byId('viewTitle').textContent = graph ? 'Prerequisite map' : 'Semester view (drag courses between terms)';
     render();
 }
 
@@ -215,6 +221,7 @@ function init() {
         const table = byId('creditsTable');
         table.hidden = !table.hidden;
         byId('creditsToggle').setAttribute('aria-expanded', String(!table.hidden));
+        byId('creditsToggle').textContent = table.hidden ? 'Breakdown ▾' : 'Hide ▴';
     };
     byId('creditsToggle').addEventListener('click', toggleTable);
     byId('creditsProgress').addEventListener('click', toggleTable);

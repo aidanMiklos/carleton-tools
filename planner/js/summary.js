@@ -49,7 +49,7 @@ function renderMessage(done, planned, required) {
         else if (unplanned < 0) lines.push(['You have planned ', b(`${fmt(-unplanned)} credits`), ` more than the ${fmt(required)} required.`]);
         else lines.push(['All credits are planned. Focus on completing the remaining courses!']);
     }
-    box.classList.toggle('warning', done < required);
+    box.classList.toggle('done', done >= required);
     box.replaceChildren(...lines.flatMap((line, i) => (i ? [el('br'), ...line] : line)));
 }
 

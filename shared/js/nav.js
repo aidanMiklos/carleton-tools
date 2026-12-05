@@ -1,24 +1,52 @@
-// Shared top bar. Pages call renderNav('planner' | 'scheduler' | 'home').
+// Page chrome shared by every tool: masthead, tab bar and footer.
+// Pages call renderNav('home' | 'planner' | 'scheduler'); the page's own content is
+// moved into the centred .page area. Modals stay outside so they can overlay everything.
 import { el } from './dom.js';
 
 const ROOT = new URL('../../', import.meta.url);
-const TOOLS = [
+const TABS = [
+    { id: 'home', label: 'Home', path: '' },
     { id: 'planner', label: 'Degree Planner', path: 'planner/' },
     { id: 'scheduler', label: 'Timetable Scheduler', path: 'scheduler/' },
 ];
 
+const badge = (icon, text, red) => el('span', { class: `badge88${red ? ' red' : ''}` }, el('b', {}, icon), el('span', {}, text));
+
 export function renderNav(active) {
-    const nav = el('nav', { class: 'site-nav' },
-        el('a', { class: 'brand', href: ROOT.href }, 'Carleton Tools'),
-        el('div', { class: 'links' },
-            TOOLS.map(tool => el('a', {
-                href: new URL(tool.path, ROOT).href,
-                class: tool.id === active ? 'active' : null,
-                'aria-current': tool.id === active ? 'page' : null,
-            }, tool.label)),
-            el('a', { href: 'https://github.com/aidanMiklos/carleton-tools', target: '_blank', rel: 'noopener' }, 'Source'),
-            el('a', { href: 'https://aidanmiklos.ca', target: '_blank', rel: 'noopener' }, 'aidanmiklos.ca'),
+    const today = new Date().toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const content = [...document.body.children].filter(node => !node.classList.contains('modal') && node.tagName !== 'SCRIPT');
+
+    const site = el('div', { class: 'site' },
+        el('header', {},
+            el('div', { class: 'masthead' },
+                el('span', { class: 'logo', 'aria-hidden': 'true' }, 'CT'),
+                el('div', {},
+                    el('a', { class: 'brand', href: ROOT.href }, 'Carleton Tools'),
+                    el('span', { class: 'tagline' }, 'Planning tools for Carleton University students'),
+                ),
+                el('div', { class: 'today' }, today),
+            ),
+            el('nav', { class: 'tabs', 'aria-label': 'Tools' },
+                TABS.map(tab => el('a', {
+                    href: new URL(tab.path, ROOT).href,
+                    class: tab.id === active ? 'active' : null,
+                    'aria-current': tab.id === active ? 'page' : null,
+                }, tab.label)),
+                el('span', { class: 'spacer' }),
+                el('a', { class: 'ext', href: 'https://github.com/aidanMiklos/carleton-tools' }, 'Source'),
+                el('a', { class: 'ext', href: 'https://aidanmiklos.ca' }, 'aidanmiklos.ca'),
+            ),
+        ),
+        el('div', { class: 'page' }, content),
+        el('footer', { class: 'site-footer' },
+            el('p', {}, 'Not affiliated with Carleton University. Section data comes from Carleton Central\'s public timetable and can be out of date: always confirm in Carleton Central before registering.'),
+            el('div', { class: 'badges' },
+                badge('✓', 'No account needed', true),
+                badge('⌂', 'Saved in your browser'),
+                badge('Ø', 'No ads, no tracking', true),
+                badge('{}', 'Open source'),
+            ),
         ),
     );
-    document.body.prepend(nav);
+    document.body.prepend(site);
 }

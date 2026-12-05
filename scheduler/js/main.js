@@ -216,7 +216,7 @@ async function find() {
                 drawCalendar();
             },
         },
-            `Schedule ${i + 1}: ${result.score.days} day${result.score.days === 1 ? '' : 's'} on campus, ${hoursText(result.score.gaps)} of gaps`,
+            `${result.score.days} day${result.score.days === 1 ? '' : 's'} on campus · ${hoursText(result.score.gaps)} gaps`,
             el('small', {}, result.sections.map(s => `${s.code} ${s.section}`).join(', ')),
         )));
         if (outcome.truncated) list.append(el('li', { class: 'message' }, 'Showing the best of the first 5,000 timetables found.'));

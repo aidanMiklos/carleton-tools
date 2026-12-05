@@ -3,8 +3,8 @@
 import { CATEGORIES, DEFAULT_COLOR, SEMESTER_LEVEL_OFFSET } from './constants.js';
 
 const NODE_WIDTH = 200;
-const COLUMN = NODE_WIDTH + 40;
-const ROW_HEIGHT = 200;
+const COLUMN = NODE_WIDTH + 24;
+const ROW_HEIGHT = 120;
 const ORDERING_PASSES = 6;
 
 let network;
@@ -19,13 +19,15 @@ const OPTIONS = {
         margin: 12,
         widthConstraint: { minimum: 150, maximum: NODE_WIDTH },
         heightConstraint: { minimum: 60 },
-        shapeProperties: { borderRadius: 6 },
-        font: { size: 13, color: '#e2e8f0', face: 'Inter, system-ui, sans-serif', multi: 'html', bold: { color: '#22c55e' } },
+        shapeProperties: { borderRadius: 3 },
+        borderWidth: 1,
+        shadow: { enabled: true, color: 'rgba(0,0,0,0.3)', size: 4, x: 2, y: 2 },
+        font: { size: 14, color: '#ffffff', face: 'Tahoma, Verdana, sans-serif', multi: 'html', bold: { color: '#ffffff' } },
     },
     edges: {
         arrows: 'to',
         width: 1.5,
-        color: { color: '#a0aec0', highlight: '#63b3ed', hover: '#63b3ed' },
+        color: { color: '#8a8a8a', highlight: '#e91c24', hover: '#e91c24' },
         smooth: { enabled: true, type: 'cubicBezier', forceDirection: 'vertical', roundness: 0.15 },
     },
     interaction: { hover: true, dragNodes: false, dragView: true, zoomView: true },
@@ -76,9 +78,16 @@ function computePositions(courses) {
     return positions;
 }
 
+const nodeColor = color => ({
+    background: color,
+    border: '#000000',
+    highlight: { background: color, border: '#ffcc00' },
+    hover: { background: color, border: '#ffcc00' },
+});
+
 function courseLabel(course) {
     const name = course.name.length > 25 ? `${course.name.slice(0, 22)}...` : course.name;
-    return `${course.completed ? '<b>✓</b> ' : ''}${course.code}\n${name}`;
+    return `<b>${course.completed ? '✓ ' : ''}${course.code}</b>\n${name}`;
 }
 
 export function renderGraph(courses) {
@@ -88,7 +97,7 @@ export function renderGraph(courses) {
     const courseNodes = courses.map(course => ({
         id: course.code,
         label: courseLabel(course),
-        color: CATEGORIES[course.category]?.color ?? DEFAULT_COLOR,
+        color: nodeColor(CATEGORIES[course.category]?.color ?? DEFAULT_COLOR),
         ...positions.get(course.code),
         fixed: true,
     }));
@@ -104,7 +113,7 @@ export function renderGraph(courses) {
             x: -widest - COLUMN,
             y: firstRow,
             fixed: true,
-            font: { size: 20, color: '#cbd5e1', face: 'Inter, system-ui, sans-serif' },
+            font: { size: 20, color: '#a50f15', face: 'Trebuchet MS, Tahoma, sans-serif', bold: true },
         });
     }
 
