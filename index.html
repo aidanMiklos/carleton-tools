@@ -3,331 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Aidan's Course Planner</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
-    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
-    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="icon" type="image/x-icon" href="/images/aidanweblogo.png">
+    <title>Carleton Tools</title>
+    <meta name="description" content="Free planning tools for Carleton University students: a degree planner and a timetable scheduler.">
+    <link rel="icon" type="image/png" href="shared/images/aidanweblogo.png">
+    <link rel="stylesheet" href="shared/css/theme.css">
+    <style>
+        main { max-width: 960px; margin: 0 auto; padding: 3rem 1.5rem; }
+        h1 { margin: 0 0 0.5rem; font-size: 2rem; }
+        .lead { color: var(--muted); margin: 0 0 2.5rem; max-width: 40rem; line-height: 1.5; }
+        .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; }
+        .tool { display: block; padding: 1.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+                color: inherit; text-decoration: none; transition: border-color 0.2s, transform 0.2s; }
+        .tool:hover { border-color: var(--accent-hover); transform: translateY(-2px); }
+        .tool h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
+        .tool p { margin: 0; color: var(--muted); line-height: 1.5; }
+        .flow { margin-top: 2.5rem; color: var(--muted); line-height: 1.6; }
+        footer { margin-top: 3rem; font-size: 0.8rem; color: var(--muted); }
+        footer a { color: var(--muted); }
+    </style>
+    <script type="module">
+        import { renderNav } from './shared/js/nav.js';
+        renderNav('home');
+    </script>
 </head>
 <body>
-    <!-- Navigation Bar -->
-    <nav style="width: 100%; background: #22223b; color: #fff; padding: 0.5rem 0; font-family: Inter, sans-serif;">
-        <div style="max-width: 1600px; margin: 0 auto; padding: 0 2rem; display: flex; align-items: center; justify-content: space-between;">
-            <div style="font-size: 1.2rem; font-weight: bold; letter-spacing: 1px;">
-                Aidan's Course Planner
-            </div>
-            <div style="display: flex; align-items: center; gap: 1rem;">
-                <button id="loadAidansCoursesButton" style="background: #8B5CF6; color: #fff; border: none; border-radius: 6px; padding: 0.5rem 1.2rem; font-size: 1rem; font-weight: 500; cursor: pointer;">Load Aidan's Courses</button>
-                <a href="https://aimwebdesign.ca" target="_blank" style="color: #fff; text-decoration: none; font-size: 1rem;">my website</a>
-            </div>
+    <main>
+        <h1>Carleton Tools</h1>
+        <p class="lead">Free tools for planning your degree at Carleton University. Everything is saved in your own browser: no account, nothing sent anywhere.</p>
+        <div class="tools">
+            <a class="tool" href="planner/">
+                <h2>Degree Planner</h2>
+                <p>Map every course across your degree, see the prerequisite graph, and track credits by category and your CGPA.</p>
+            </a>
+            <a class="tool" href="scheduler/">
+                <h2>Timetable Scheduler</h2>
+                <p>Pick your courses for a term and get conflict-free timetables that fit the days and hours you want, using live section data.</p>
+            </a>
         </div>
-    </nav>
-    <!-- End Navigation Bar -->
-    <div class="container">
-
-        <div class="mb-6">
-            <h2 class="text-lg font-semibold mb-4">Add Course</h2>
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div>
-                    <input id="courseCode" type="text" placeholder="Course Code (e.g., COMP4107)" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                </div>
-                <div>
-                    <input id="courseName" type="text" placeholder="Course Name" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                </div>
-                <div class="autocomplete-container">
-                    <input id="prerequisites" type="text" placeholder="Prerequisites (e.g., COMP3005)" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                </div>
-                <div>
-                    <input id="credits" type="number" step="0.5" value="0.5" placeholder="Credits (e.g., 0.5)" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                </div>
-                <div class="select-wrapper">
-                    <select id="category" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                        <option value="program">Program Course</option>
-                        <option value="breadth">Breadth Elective</option>
-                        <option value="free">Free Elective</option>
-                    </select>
-                </div>
-                <div class="select-wrapper">
-                    <select id="grade" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                        <option value="" disabled selected>Select Grade</option>
-                        <option value="A+">A+</option>
-                        <option value="A">A</option>
-                        <option value="A-">A-</option>
-                        <option value="B+">B+</option>
-                        <option value="B">B</option>
-                        <option value="B-">B-</option>
-                        <option value="C+">C+</option>
-                        <option value="C">C</option>
-                        <option value="C-">C-</option>
-                        <option value="D+">D+</option>
-                        <option value="D">D</option>
-                        <option value="D-">D-</option>
-                        <option value="F">F</option>
-                        <option value="N/A">N/A</option>
-                    </select>
-                </div>
-                <div class="select-wrapper">
-                    <select id="year" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                        <option value="" disabled selected>Select Year</option>
-                        <option value="1">Year 1</option>
-                        <option value="2">Year 2</option>
-                        <option value="3">Year 3</option>
-                        <option value="4">Year 4</option>
-                        <option value="5">Year 5</option>
-                        <option value="6">Year 6</option>
-                    </select>
-                </div>
-                <div class="select-wrapper">
-                    <select id="semester" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                        <option value="" disabled selected>Select Semester</option>
-                        <option value="Fall">Fall</option>
-                        <option value="Winter">Winter</option>
-                        <option value="Summer">Summer</option>
-                    </select>
-                </div>
-                <div class="flex items-center space-x-4">
-                    <label class="flex items-center space-x-2 cursor-pointer">
-                        <input id="majorCGPA" type="checkbox" class="w-5 h-5 bg-gray-700 border-gray-600 text-blue-500 rounded focus:ring-2 focus:ring-blue-500 focus:ring-offset-gray-800 transition duration-200" checked>
-                        <span class="text-sm">Major CGPA</span>
-                    </label>
-                    <label class="flex items-center space-x-2 cursor-pointer">
-                        <input id="completed" type="checkbox" class="w-5 h-5 bg-gray-700 border-gray-600 text-blue-500 rounded focus:ring-2 focus:ring-blue-500 focus:ring-offset-gray-800 transition duration-200">
-                        <span class="text-sm">Completed</span>
-                    </label>
-                </div>
-            </div>
-            <button id="addCourseButton" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                <span>Add Course</span>
-            </button>
-            <p id="error" class="error hidden mt-2"></p>
-        </div>
-
-        <div class="mb-6 flex flex-wrap gap-3">
-            <button id="saveCoursesButton" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-save"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                <span>Save Courses</span>
-            </button>
-            <input type="file" id="loadCoursesInput" accept=".json" class="hidden">
-            <button id="loadCoursesButton" class="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-open"><path d="M6 17a3 3 0 0 0 3 3h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8a2 2 0 0 1-2-2V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v13a3 3 0 0 0 3 3z"/></svg>
-                <span>Load Courses</span>
-            </button>
-            <button id="openRequirementsModalButton" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-graduation-cap"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.084a1 1 0 0 0 0 1.838l8.57 3.838a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12v6.5a3.5 3.5 0 0 0 7 0V12"/></svg>
-                <span>Set Degree Requirements</span>
-            </button>
-        </div>
-
-        <div class="mb-6">
-            <div class="mt-4">
-                <p id="totalCreditsWrapper" class="cursor-pointer text-sm">
-                    Credits: <span id="currentCredits" class="font-semibold">0.0</span> (Completed) + <span id="plannedCreditsText" class="font-semibold">0.0</span> (Planned) / <span id="totalCreditsDisplay" class="font-semibold">20.0</span> (Required)
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-down inline ml-1 transition-transform duration-300"><path d="m6 9 6 6 6-6"/></svg>
-                </p>
-                <div id="creditsProgress" class="progress h-4 cursor-pointer mt-1">
-                    <div id="creditsBar" class="progress-bar bg-success h-4" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
-                    <div id="plannedCreditsBar" class="progress-bar bg-sky-500 h-4" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
-                </div>
-                <table id="creditsTable" class="mt-4 w-full table table-bordered hidden">
-                    <thead>
-                        <tr class="table-secondary">
-                            <th class="p-2">Category</th>
-                            <th class="p-2">Completed</th>
-                            <th class="p-2">Planned</th>
-                            <th class="p-2">Required</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td class="p-2">Program (COMP, MATH, STAT)</td>
-                            <td class="p-2" id="programCredits">0.0</td>
-                            <td class="p-2" id="plannedProgramCredits">0.0</td>
-                            <td class="p-2" id="programCreditsRequired">13.0</td>
-                        </tr>
-                        <tr>
-                            <td class="p-2">Breadth Electives</td>
-                            <td class="p-2" id="breadthCredits">0.0</td>
-                            <td class="p-2" id="plannedBreadthCredits">0.0</td>
-                            <td class="p-2" id="breadthCreditsRequired">3.0</td>
-                        </tr>
-                        <tr>
-                            <td class="p-2">Free Electives</td>
-                            <td class="p-2" id="freeCredits">0.0</td>
-                            <td class="p-2" id="plannedFreeCredits">0.0</td>
-                            <td class="p-2" id="freeCreditsRequired">4.0</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p class="mt-2 text-sm">CGPA: <span id="cgpa" class="font-semibold">0.00</span> | Major CGPA: <span id="majorCgpa" class="font-semibold">0.00</span></p>
-                <p id="creditsWarning" class="text-red-500 mt-2 text-sm hidden"></p>
-            </div>
-        </div>
-
-        <div id="flowchart" class="w-full">
-            <div id="flowchart-canvas"></div>
-            <button id="toggleViewButton">
-            </button>
-            <button id="recenterButton" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-target"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-                <span>Recenter</span>
-            </button>
-            <button id="fullscreenButton" class="bg-gray-600 hover:bg-gray-700 text-white rounded-full w-10 h-10 flex items-center justify-center transition duration-200">
-                <svg id="fullscreenIconEnter" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-maximize"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
-                <svg id="fullscreenIconExit" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-minimize hidden"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
-            </button>
-            <div id="legend">
-                <p><span style="background-color: #3b82f6;"></span>Program</p>
-                <p><span style="background-color: #10b981;"></span>Breadth</p>
-                <p><span style="background-color: #8b5cf6;"></span>Free</p>
-                <p id="incompleteLegend"><span style="color: #48bb78; font-weight:bold; vertical-align:middle;">&#10004;</span> = Completed</p>
-            </div>
-        </div>
-
-        <div id="semesterView" class="w-full hidden">
-            <button id="toggleViewButtonSemester" class="absolute top-3 left-3 z-10 w-10 h-10 rounded-full bg-gray-700 text-white flex items-center justify-content-center shadow-md hover:bg-gray-600 transition duration-200">
-                 </button>
-            <div class="semester-container">
-                </div>
-        </div>
-
-        <div id="courseModal">
-            <div class="modal-content">
-                <h2 class="text-lg font-semibold mb-4">Course Details</h2>
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                        <input id="modalCourseCode" type="text" disabled class="w-full bg-gray-600 text-white border border-gray-500 rounded-lg px-4 py-2 cursor-not-allowed">
-                    </div>
-                    <div>
-                        <input id="modalCourseName" type="text" placeholder="Course Name" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                    </div>
-                    <div class="autocomplete-container">
-                        <input id="modalPrerequisites" type="text" placeholder="Prerequisites (e.g., COMP3005)" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                    </div>
-                    <div>
-                        <input id="modalCredits" type="number" step="0.5" placeholder="Credits (e.g., 0.5)" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                    </div>
-                    <div class="select-wrapper">
-                        <select id="modalCategory" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                            <option value="program">Program (COMP, MATH, STAT)</option>
-                            <option value="breadth">Breadth Elective</option>
-                            <option value="free">Free Elective</option>
-                        </select>
-                    </div>
-                    <div class="select-wrapper">
-                        <select id="modalGrade" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                            <option value="" disabled selected>Select Grade</option>
-                            <option value="A+">A+</option>
-                            <option value="A">A</option>
-                            <option value="A-">A-</option>
-                            <option value="B+">B+</option>
-                            <option value="B">B</option>
-                            <option value="B-">B-</option>
-                            <option value="C+">C+</option>
-                            <option value="C">C</option>
-                            <option value="C-">C-</option>
-                            <option value="D+">D+</option>
-                            <option value="D">D</option>
-                            <option value="D-">D-</option>
-                            <option value="F">F</option>
-                            <option value="N/A">N/A</option>
-                        </select>
-                    </div>
-                    <div class="select-wrapper">
-                        <select id="modalYear" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                            <option value="" disabled selected>Select Year</option>
-                            <option value="1">Year 1</option>
-                            <option value="2">Year 2</option>
-                            <option value="3">Year 3</option>
-                            <option value="4">Year 4</option>
-                            <option value="5">Year 5</option>
-                            <option value="6">Year 6</option>
-                        </select>
-                    </div>
-                    <div class="select-wrapper">
-                        <select id="modalSemester" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                            <option value="" disabled selected>Select Semester</option>
-                            <option value="Fall">Fall</option>
-                            <option value="Winter">Winter</option>
-                            <option value="Summer">Summer</option>
-                        </select>
-                    </div>
-                    <div class="col-span-1 md:col-span-4 flex justify-center items-center space-x-6 mt-2">
-                        <label class="flex items-center space-x-2 cursor-pointer">
-                            <input id="modalMajorCGPA" type="checkbox" class="w-5 h-5 bg-gray-700 border-gray-600 text-blue-500 rounded focus:ring-2 focus:ring-blue-500 focus:ring-offset-gray-800 transition duration-200">
-                            <span class="text-sm">Major CGPA</span>
-                        </label>
-                        <label class="flex items-center space-x-2 cursor-pointer">
-                            <input id="modalCompleted" type="checkbox" class="w-5 h-5 bg-gray-700 border-gray-600 text-blue-500 rounded focus:ring-2 focus:ring-blue-500 focus:ring-offset-gray-800 transition duration-200">
-                            <span class="text-sm">Completed</span>
-                        </label>
-                    </div>
-                </div>
-                <div class="mt-6 flex justify-between gap-3 flex-wrap">
-                    <button id="updateCourseButton" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check"><path d="M20 6 9 17l-5-5"/></svg>
-                        <span>Update</span>
-                    </button>
-                    <button id="deleteCourseButton" class="bg-red-600 hover:bg-red-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
-                        <span>Delete</span>
-                    </button>
-                    <button id="closeCourseModalButton" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                        <span>Close</span>
-                    </button>
-                </div>
-                <p id="modalError" class="error hidden mt-2"></p>
-            </div>
-        </div>
-
-        <div id="requirementsModal">
-            <div class="modal-content">
-                <h2 class="text-lg font-semibold mb-4">Set Degree Requirements</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm text-gray-300 mb-1">Total Credits Required:</label>
-                        <input id="reqTotalCredits" type="number" step="0.5" value="20.0" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                    </div>
-                    <div>
-                        <label class="block text-sm text-gray-300 mb-1">Program Credits Required:</label>
-                        <input id="reqProgramCredits" type="number" step="0.5" value="13.0" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                    </div>
-                    <div>
-                        <label class="block text-sm text-gray-300 mb-1">Breadth Credits Required:</label>
-                        <input id="reqBreadthCredits" type="number" step="0.5" value="3.0" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                    </div>
-                    <div>
-                        <label class="block text-sm text-gray-300 mb-1">Free Credits Required:</label>
-                        <input id="reqFreeCredits" type="number" step="0.5" value="4.0" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition duration-200">
-                    </div>
-                </div>
-                <div class="mt-6 flex justify-between gap-3">
-                    <button id="updateRequirementsButton" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check"><path d="M20 6 9 17l-5-5"/></svg>
-                        <span>Update</span>
-                    </button>
-                    <button id="closeRequirementsModalButton" class="bg-gray-600 hover:bg-gray-700 text-white font-semibold px-4 py-2 rounded-lg flex items-center space-x-2 transition duration-200">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                        <span>Close</span>
-                    </button>
-                </div>
-                <p id="reqError" class="error hidden mt-2"></p>
-            </div>
-        </div>
-
-        <div id="messageBox">
-            <div class="modal-content">
-                <h2 class="text-lg font-semibold mb-4">Notification</h2>
-                <p id="messageBoxContent" class="mb-4 text-center"></p>
-                <button id="closeMessageBoxButton" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg w-full">OK</button>
-            </div>
-        </div>
-    </div>
-
-    <script src="js/app.js" type="module"></script>
-    <div id="aidanCoursesSuccess" style="display:none;position:fixed;top:70px;right:30px;z-index:9999;background:#22c55e;color:#fff;padding:12px 24px;border-radius:8px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,0.15);">Aidan's courses loaded!</div>
+        <p class="flow">They work together: set the year you started in the planner's <em>Degree Settings</em>, then use <em>Schedule this term</em> in its semester view to send that term's courses straight to the scheduler.</p>
+        <footer>
+            Not affiliated with Carleton University. Section data is collected from Carleton Central's public timetable and can be out of date. Always confirm in Carleton Central before registering.
+            · <a href="https://github.com/aidanMiklos/carleton-tools">Source</a>
+        </footer>
+    </main>
 </body>
 </html>
