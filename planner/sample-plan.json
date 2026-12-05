@@ -1,0 +1,306 @@
+{
+  "_note": "Fictional sample student for demo purposes.",
+  "courses": [
+    {
+      "code": "COMP1405",
+      "name": "Introduction to Computer Science I",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "A",
+      "year": "1",
+      "semester": "Fall",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "COMP1805",
+      "name": "Discrete Structures I",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "A-",
+      "year": "1",
+      "semester": "Fall",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "MATH1007",
+      "name": "Elementary Calculus I",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B+",
+      "year": "1",
+      "semester": "Fall",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "MATH1104",
+      "name": "Linear Algebra for Engineering or Science",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B",
+      "year": "1",
+      "semester": "Fall",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "PSYC1001",
+      "name": "Introduction to Psychology I",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "breadth",
+      "grade": "A",
+      "year": "1",
+      "semester": "Fall",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "COMP1406",
+      "name": "Introduction to Computer Science II",
+      "prereqs": [
+        "COMP1405"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "A-",
+      "year": "1",
+      "semester": "Winter",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "MATH2007",
+      "name": "Elementary Calculus II",
+      "prereqs": [
+        "MATH1007"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B",
+      "year": "1",
+      "semester": "Winter",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "STAT2507",
+      "name": "Introduction to Statistical Modeling I",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B+",
+      "year": "1",
+      "semester": "Winter",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "PSYC1002",
+      "name": "Introduction to Psychology II",
+      "prereqs": [
+        "PSYC1001"
+      ],
+      "credits": 0.5,
+      "category": "breadth",
+      "grade": "A-",
+      "year": "1",
+      "semester": "Winter",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "ECON1001",
+      "name": "Introduction to Microeconomics",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "free",
+      "grade": "B",
+      "year": "1",
+      "semester": "Winter",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "COMP2401",
+      "name": "Introduction to Systems Programming",
+      "prereqs": [
+        "COMP1406"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B+",
+      "year": "2",
+      "semester": "Fall",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "COMP2402",
+      "name": "Abstract Data Types and Algorithms",
+      "prereqs": [
+        "COMP1406"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "A-",
+      "year": "2",
+      "semester": "Fall",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "COMP2804",
+      "name": "Discrete Structures II",
+      "prereqs": [
+        "COMP1805"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B",
+      "year": "2",
+      "semester": "Fall",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "LING1001",
+      "name": "Introduction to Linguistics I",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "breadth",
+      "grade": "A",
+      "year": "2",
+      "semester": "Fall",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "COMP2404",
+      "name": "Introduction to Software Engineering",
+      "prereqs": [
+        "COMP2401"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "A",
+      "year": "2",
+      "semester": "Winter",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "COMP2406",
+      "name": "Fundamentals of Web Applications",
+      "prereqs": [
+        "COMP1406"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "A",
+      "year": "2",
+      "semester": "Winter",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "COMP3005",
+      "name": "Database Management Systems",
+      "prereqs": [
+        "COMP1805",
+        "COMP2402"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B+",
+      "year": "2",
+      "semester": "Winter",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "PHIL1301",
+      "name": "Mind, World, and Knowledge",
+      "prereqs": [],
+      "credits": 0.5,
+      "category": "free",
+      "grade": "B+",
+      "year": "2",
+      "semester": "Winter",
+      "majorCGPA": false,
+      "completed": true
+    },
+    {
+      "code": "COMP3000",
+      "name": "Operating Systems",
+      "prereqs": [
+        "COMP2401",
+        "COMP2402"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B",
+      "year": "3",
+      "semester": "Fall",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "COMP3804",
+      "name": "Design and Analysis of Algorithms I",
+      "prereqs": [
+        "COMP2402",
+        "COMP2804"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "B-",
+      "year": "3",
+      "semester": "Fall",
+      "majorCGPA": true,
+      "completed": true
+    },
+    {
+      "code": "COMP3004",
+      "name": "Object-Oriented Software Engineering",
+      "prereqs": [
+        "COMP2404"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "",
+      "year": "3",
+      "semester": "Winter",
+      "majorCGPA": true,
+      "completed": false
+    },
+    {
+      "code": "COMP3007",
+      "name": "Programming Paradigms",
+      "prereqs": [
+        "COMP1805",
+        "COMP2401"
+      ],
+      "credits": 0.5,
+      "category": "program",
+      "grade": "",
+      "year": "3",
+      "semester": "Winter",
+      "majorCGPA": true,
+      "completed": false
+    }
+  ],
+  "requirements": {
+    "totalCreditsRequired": 20,
+    "programCreditsRequired": 13,
+    "breadthCreditsRequired": 3,
+    "freeCreditsRequired": 4
+  },
+  "startYear": 2024
+}
